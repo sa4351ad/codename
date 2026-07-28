@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>كود نيم | ملف سري</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span>🕵️ كود نيم</span>
+    <span class="stamp">CLASSIFIED</span>
+  </div>
+  <div class="room-tag" id="roomTag"></div>
+</div>
+
+<!-- شاشة تسجيل الدخول -->
+<div class="screen-center" id="joinScreen">
+  <div class="dossier">
+    <h1>ادخل إلى المهمة</h1>
+    <p class="sub">أدخل اسمك ورمز الغرفة للانضمام إلى فريقك أو إنشاء غرفة جديدة</p>
+    <label for="nameInput">الاسم المستعار</label>
+    <input type="text" id="nameInput" placeholder="مثال: العميل ٠٧" maxlength="20">
+    <label for="roomInput">رمز الغرفة</label>
+    <input type="text" id="roomInput" placeholder="مثال: NILE أو اتركه فارغاً" maxlength="12">
+    <button class="btn" id="joinBtn">انضمام / إنشاء غرفة</button>
+  </div>
+</div>
+
+<!-- شاشة اللوبي: اختيار الفريق والدور -->
+<div class="lobby-wrap hidden" id="lobbyScreen">
+  <div class="teams-grid">
+    <div class="team-card red">
+      <h3><span class="dot red"></span> الفريق الأحمر</h3>
+      <ul class="player-list" id="redPlayerList"></ul>
+      <div class="role-btns">
+        <button data-team="red" data-role="spymaster">رئيس الجواسيس</button>
+        <button data-team="red" data-role="agent">عميل</button>
+      </div>
+    </div>
+    <div class="team-card blue">
+      <h3><span class="dot blue"></span> الفريق الأزرق</h3>
+      <ul class="player-list" id="bluePlayerList"></ul>
+      <div class="role-btns">
+        <button data-team="blue" data-role="spymaster">رئيس الجواسيس</button>
+        <button data-team="blue" data-role="agent">عميل</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" id="startBtn" style="max-width:300px;">ابدأ المهمة</button>
+
+  <div class="log-panel" id="lobbyLog"></div>
+</div>
+
+<!-- شاشة اللعب -->
+<div class="game-wrap hidden" id="gameScreen">
+
+  <div id="winnerBanner" class="winner-banner hidden"></div>
+
+  <div class="status-bar">
+    <div class="score red">🔴 <span id="redScore">0</span>/9</div>
+    <div class="turn-indicator" id="turnIndicator">—</div>
+    <div class="score blue">🔵 <span id="blueScore">0</span>/8</div>
+  </div>
+
+  <div class="clue-box hidden" id="clueBox">
+    <span class="clue-num" id="clueNum">0</span>
+    التلميح: <span class="clue-word" id="clueWord">—</span>
+  </div>
+
+  <!-- نموذج رئيس الجواسيس لإعطاء تلميح -->
+  <div class="spy-form hidden" id="spyForm">
+    <input type="text" id="clueWordInput" placeholder="كلمة التلميح">
+    <select id="clueNumInput">
+      <option value="0">0</option>
+      <option value="1">1</option>
+      <option value="2" selected>2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+      <option value="6">6</option>
+      <option value="7">7</option>
+      <option value="8">8</option>
+      <option value="9">9</option>
+    </select>
+    <button class="btn small" id="sendClueBtn">إرسال التلميح</button>
+  </div>
+
+  <p class="role-note" id="roleNote"></p>
+
+  <div class="board" id="board"></div>
+
+  <div class="controls-row">
+    <button class="btn secondary hidden" id="endTurnBtn">إنهاء الدور</button>
+    <button class="btn hidden" id="newGameBtn">جولة جديدة</button>
+  </div>
+
+  <div class="log-panel" id="gameLog"></div>
+</div>
+
+<footer class="credits">صُنعت بواسطة Claude — للتسلية فقط، وثيقة غير رسمية</footer>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="client.js"></script>
+</body>
+</html>
