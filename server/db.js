@@ -15,7 +15,10 @@ async function init(){
     CREATE TABLE IF NOT EXISTS rings.players(match_id bigint NOT NULL REFERENCES rings.matches ON DELETE CASCADE,pos int NOT NULL,user_id bigint REFERENCES rings.users ON DELETE SET NULL,name text NOT NULL,wins int NOT NULL,won boolean NOT NULL,PRIMARY KEY(match_id,pos));
     CREATE INDEX IF NOT EXISTS players_user ON rings.players(user_id,match_id DESC);
     ALTER TABLE rings.users ALTER COLUMN pin DROP NOT NULL;
-    ALTER TABLE rings.users ADD COLUMN IF NOT EXISTS google text UNIQUE;`);
+    ALTER TABLE rings.users ADD COLUMN IF NOT EXISTS google text UNIQUE;
+    CREATE TABLE IF NOT EXISTS rings.days(day date PRIMARY KEY,level int NOT NULL,st text NOT NULL);
+    CREATE TABLE IF NOT EXISTS rings.daily(day date NOT NULL REFERENCES rings.days,user_id bigint NOT NULL REFERENCES rings.users ON DELETE CASCADE,started_at timestamptz NOT NULL DEFAULT now(),ms int,moves int,PRIMARY KEY(day,user_id));
+    CREATE INDEX IF NOT EXISTS daily_rank ON rings.daily(day,ms);`);
   return ready=true;
 }
 const key=n=>n.normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
@@ -48,6 +51,13 @@ module.exports={
       pool.query("SELECT m.id,m.mode,m.level,m.target,m.at,(SELECT json_agg(json_build_object('name',q.name,'wins',q.wins,'won',q.won,'me',q.user_id IS NOT DISTINCT FROM $1) ORDER BY q.wins DESC,q.pos) FROM rings.players q WHERE q.match_id=m.id) players FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1 ORDER BY m.id DESC LIMIT 50",[id])]);
     return{modes:a.rows,best:b.rows,history:h.rows}
   },
+  // the daily puzzle: one board a day for everybody; the clock starts at the first press and is kept here
+  async day(day,make){let r=await pool.query('SELECT level,st FROM rings.days WHERE day=$1',[day]);if(!r.rows[0]){const m=make();await pool.query('INSERT INTO rings.days VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[day,m.level,m.st]);r=await pool.query('SELECT level,st FROM rings.days WHERE day=$1',[day])}return r.rows[0]},
+  async dayStart(day,id){await pool.query('INSERT INTO rings.daily(day,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[day,id]);return this.dayMine(day,id)},
+  async dayMine(day,id){return(await pool.query("SELECT ms,moves,(extract(epoch FROM now()-started_at)*1000)::bigint::float8 el,(SELECT count(*)::int+1 FROM rings.daily q WHERE q.day=d.day AND q.ms<d.ms) rank FROM rings.daily d WHERE day=$1 AND user_id=$2",[day,id])).rows[0]||null},
+  async dayEnd(day,id,ms,moves){return(await pool.query('UPDATE rings.daily SET ms=$3,moves=$4 WHERE day=$1 AND user_id=$2 AND ms IS NULL',[day,id,ms,moves])).rowCount},
+  async dayTop(day){const [t,c]=await Promise.all([pool.query('SELECT u.name,d.ms,d.moves FROM rings.daily d JOIN rings.users u ON u.id=d.user_id WHERE d.day=$1 AND d.ms IS NOT NULL ORDER BY d.ms,d.moves LIMIT 10',[day]),pool.query('SELECT count(*)::int n FROM rings.daily WHERE day=$1 AND ms IS NOT NULL',[day])]);return{top:t.rows,n:c.rows[0].n}},
+  async streak(day,id){const r=(await pool.query("SELECT ($1::date-day) ago FROM rings.daily WHERE user_id=$2 AND ms IS NOT NULL AND day<=$1 ORDER BY day DESC LIMIT 400",[day,id])).rows.map(x=>x.ago);let n=0,want=r[0]===0?0:1;for(const a of r){if(a!==want)break;n++;want++}return n},
   // only online matches between at least two signed-in players count
   async top(){return(await pool.query("SELECT u.name,count(*) FILTER(WHERE p.won)::int w,count(*)::int n FROM rings.players p JOIN rings.users u ON u.id=p.user_id JOIN rings.matches m ON m.id=p.match_id WHERE m.mode='net' AND (SELECT count(*) FROM rings.players q WHERE q.match_id=m.id AND q.user_id IS NOT NULL)>1 GROUP BY u.id,u.name HAVING count(*) FILTER(WHERE p.won)>0 ORDER BY w DESC,n LIMIT 20")).rows}
 };

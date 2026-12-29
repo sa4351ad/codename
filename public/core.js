@@ -51,4 +51,8 @@ const BOTS=[['كتكوت صغير','أطفال',3200,.25],['سلحفاة نشي�
 const TARGETS=[1,2,3,5,7,10],MAXP=6;
 /* one move, by the rules: top ring only, never off a finished pole, never onto a full one */
 function legal(p,a,b,cap){const s=p[a],t=p[b];return a!==b&&!!s&&!!t&&s.length>0&&t.length<cap&&!(s.length===cap&&run(s)===cap)}
-if(typeof module!=='undefined')module.exports={rng,deal,run,solved,solve,LEVELS,BOTS,TARGETS,MAXP,legal};
+/* surprise cards: won by finishing a colour; ice and fog hit the rival who is furthest ahead, a shield waits for the next hit */
+const CARDS={ice:{name:'تجميد',ms:2500},fog:{name:'ضباب',ms:3500},shield:{name:'درع'}};
+const drawCard=r=>r<.4?'ice':r<.75?'fog':'shield';
+function progress(p){const best={};for(const s of p)if(s.length)best[s[0]]=Math.max(best[s[0]]||0,run(s));return Object.values(best).reduce((a,b)=>a+b,0)}
+if(typeof module!=='undefined')module.exports={CARDS,drawCard,progress,rng,deal,run,solved,solve,LEVELS,BOTS,TARGETS,MAXP,legal};

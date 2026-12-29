@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تحدي الحلقات</title>
 <meta name="description" content="لعبة ألغاز وسرعة بديهة: رتّب الحلقات الملوّنة قبل أصدقائك، على جهاز واحد أو عن بُعد حتى 6 لاعبين.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#1fa6cf"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="الحلقات">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Lalezar&display=swap">
 <style>
 :root{color-scheme:light;--ink:#06384a;--sea:#0f7f9c;--red:#e2322f;--sun:#ffcb2e;--text:#06384a;--card:#fff;--tile:#e2f4f8;--field:#fff;--edge:#9ccfdc;--pick:#06384a;--won:#fff0b8;--veil:rgba(255,255,255,.82)}
@@ -64,6 +65,11 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 #bots button:last-child{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:start}#bots button:last-child svg{flex:none}#bots button:last-child span{display:block;font-size:19px}
 .seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.seg.five button{display:grid;justify-items:center;padding:6px 2px;font-size:14px}.seg.five canvas{width:100%;max-width:66px;height:auto}
 .seg.two2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#daily{display:flex;align-items:center;gap:12px;background:var(--sun);color:#06384a;border-radius:18px;padding:10px 14px;text-align:start;box-shadow:0 5px 0 #c98f00}#daily:active{transform:translateY(4px);box-shadow:0 1px 0 #c98f00}#daily svg{flex:none}#daily span{flex:1}#daily b{display:block;font:400 26px/1.15 Lalezar,sans-serif}#daily small{font-size:15px;font-weight:500}#streak{font-style:normal;font-weight:800;background:#06384a;color:#fff;border-radius:12px;padding:3px 10px;font-size:14px;white-space:nowrap}
+.chk small{display:block;font-weight:500;font-size:14px;line-height:1.35}#inst{width:100%;margin-bottom:14px}#dgo{width:100%;margin-top:12px}#dayd h3{margin-top:20px}
+.cards{position:absolute;inset-inline:12px;top:54px;display:flex;gap:10px;z-index:1;pointer-events:none}.cards button{pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:8px;min-height:54px;padding:6px 16px;border-radius:16px;border:3px solid #fff;font-weight:800;color:#fff;animation:pop .35s;box-shadow:0 4px 0 rgba(6,56,74,.45)}.cards .ice{background:#1583c4}.cards .fog{background:#5b6b78}
+.shd{display:none;line-height:0}.sh .shd{display:block}.side.ice::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(190,235,255,.62),rgba(120,200,245,.5));border:6px solid #e9faff;pointer-events:none}.msg{z-index:2}
+#game.solo #ops{display:none}
 #deco fieldset{margin-bottom:16px}
 @media(max-width:430px){.seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:820px){.tops{grid-column:1/-1}.wrap{grid-template-columns:1.1fr 1fr;column-gap:36px;align-items:center}
@@ -76,6 +82,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
   <p class="rule">اجمع كل لون على عمود واحد قبل الجميع.</p>
   <div id="demo" aria-hidden="true"></div>
   <section class="panel">
+   <button id="daily"><svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><rect x="4" y="7" width="32" height="29" rx="6" fill="#fff" stroke="#06384a" stroke-width="2.500"/><path d="M4 16V13a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v3z" fill="#e2322f" stroke="#06384a" stroke-width="2.500"/><path d="M13 3v7M27 3v7" stroke="#06384a" stroke-width="3" stroke-linecap="round"/><path d="M20 18.500l2.300 4.700 5.200.7-3.800 3.600 1 5.200-4.700-2.500-4.700 2.500 1-5.200-3.800-3.600 5.200-.7z" fill="#ffbf0f" stroke="#06384a" stroke-width="1.500"/></svg><span><b>تحدي اليوم</b><small id="daytxt">لغز واحد للجميع كل يوم</small></span><i id="streak" hidden></i></button>
    <fieldset id="modebox"><legend>ضد من تلعب؟</legend><div class="seg" id="modes">
     <button data-v="local">صديق بجانبي<small>على جهاز واحد</small></button>
     <button data-v="net">غرفة عن بُعد<small>حتى 6 لاعبين</small></button>
@@ -86,7 +93,8 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
    <div id="opts" class="opts">
     <fieldset><legend>مستوى اللغز</legend><div class="seg four" id="levels"></div></fieldset>
     <fieldset><legend>كم جولة تحتاج للفوز بالتحدي؟</legend><div class="seg six" id="tgs"></div></fieldset>
-    <label class="chk"><input type="checkbox" id="esc"><span>تزداد الصعوبة مع كل جولة</span></label></div>
+    <label class="chk"><input type="checkbox" id="esc"><span>تزداد الصعوبة مع كل جولة</span></label>
+    <label class="chk"><input type="checkbox" id="pw"><span>بطاقات المفاجآت<small>أكمل لوناً لتجمّد خصمك أو تغطيه بالضباب</small></span></label></div>
    <button class="big" id="go">ابدأ التحدي</button>
    <div class="net" id="net" hidden>
     <button class="big" id="host">أنشئ غرفة</button>
@@ -97,6 +105,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
     <div class="lh"><h2>اللاعبون</h2><span id="cnt"></span></div><ul id="plist" class="list"></ul>
     <div class="sel"><label>المستوى<select id="olv"></select></label><label>الفوز بعد<select id="otg"></select></label><label>أقصى عدد<select id="omx"></select></label></div>
     <label class="chk"><input type="checkbox" id="oes"><span>تزداد الصعوبة مع كل جولة</span></label>
+    <label class="chk"><input type="checkbox" id="opw"><span>بطاقات المفاجآت<small>تصيب المتصدر من منافسيك</small></span></label>
     <p class="note" id="lmsg" role="status"></p><button class="big" id="start">ابدأ التحدي</button><button class="plain" id="cancel">الخروج من الغرفة</button></div>
   </section>
  </div>
@@ -150,8 +159,10 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
   <div id="delbox" class="net" hidden><p class="note" id="delmsg"></p><input id="delpin" type="password" inputmode="numeric" maxlength="8" aria-label="التأكيد" autocomplete="off"><button class="big" id="delgo">احذف نهائياً</button></div></div>
  <p class="note" style="text-align:center;margin-top:12px"><a href="privacy.html" style="color:inherit">سياسة الخصوصية</a></p></dialog>
 <dialog id="deco" aria-labelledby="dt"><div class="dh"><h2 id="dt">دلّع لعبتك</h2><button class="x" id="decox">إغلاق</button></div>
+ <button class="big alt" id="inst" hidden>ثبّت اللعبة على جهازك</button><p class="note" id="instm" hidden>من زر المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية».</p>
  <fieldset><legend>الأجواء</legend><div class="seg" id="looks"><button data-v="day">نهار</button><button data-v="night">ليل</button><button data-v="auto">حسب الجهاز</button></div></fieldset>
  <fieldset><legend>شكل القطع</legend><div class="seg five" id="shapes"></div></fieldset>
  <fieldset><legend>بيانو ملحمي</legend><div class="seg two2" id="epics"></div></fieldset>
  <fieldset><legend>ريترو وطبول</legend><div class="seg" id="tracks"></div><p class="note">اضغط على أي لحن لتسمع مقطعاً منه.</p></fieldset></dialog>
+<dialog id="dayd" aria-labelledby="dayh"><div class="dh"><h2 id="dayh">تحدي اليوم</h2><button class="x" id="dayx">إغلاق</button></div><strong id="dt2"></strong><p class="note" id="dmsg" role="status"></p><button class="big" id="dgo" hidden>ابدأ الآن</button><h3>أسرع اللاعبين اليوم</h3><ol id="dtop" class="list"></ol></dialog>
 <script src="core.js"></script><script src="game.js"></script></body></html>
