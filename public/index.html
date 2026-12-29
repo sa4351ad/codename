@@ -63,6 +63,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 .tops{display:flex;justify-content:space-between;gap:10px}
 #bots button:last-child{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:start}#bots button:last-child svg{flex:none}#bots button:last-child span{display:block;font-size:19px}
 .seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.seg.five button{display:grid;justify-items:center;padding:6px 2px;font-size:14px}.seg.five canvas{width:100%;max-width:66px;height:auto}
+.seg.two2{grid-template-columns:repeat(2,minmax(0,1fr))}
 #deco fieldset{margin-bottom:16px}
 @media(max-width:430px){.seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:820px){.tops{grid-column:1/-1}.wrap{grid-template-columns:1.1fr 1fr;column-gap:36px;align-items:center}
@@ -151,5 +152,6 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 <dialog id="deco" aria-labelledby="dt"><div class="dh"><h2 id="dt">دلّع لعبتك</h2><button class="x" id="decox">إغلاق</button></div>
  <fieldset><legend>الأجواء</legend><div class="seg" id="looks"><button data-v="day">نهار</button><button data-v="night">ليل</button><button data-v="auto">حسب الجهاز</button></div></fieldset>
  <fieldset><legend>شكل القطع</legend><div class="seg five" id="shapes"></div></fieldset>
- <fieldset><legend>موسيقى التحدي</legend><div class="seg" id="tracks"></div><p class="note">اضغط على أي لحن لتسمع مقطعاً منه.</p></fieldset></dialog>
+ <fieldset><legend>بيانو ملحمي</legend><div class="seg two2" id="epics"></div></fieldset>
+ <fieldset><legend>ريترو وطبول</legend><div class="seg" id="tracks"></div><p class="note">اضغط على أي لحن لتسمع مقطعاً منه.</p></fieldset></dialog>
 <script src="core.js"></script><script src="game.js"></script></body></html>

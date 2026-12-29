@@ -16,9 +16,11 @@ document.documentElement.classList.toggle('night',isNight());document.querySelec
 
 /* sound: everything is synthesised here, no audio files. mode 2 = effects and music, 1 = effects, 0 = off */
 let ac,out,mus,noiseBuf,sound=+store.get('snd2','2');if(![0,1,2].includes(sound))sound=2;
-const WAVE={};
+const WAVE={};let hall;
 function audio(ctx){ac=ctx;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=6;out=ac.createGain();out.gain.value=.9;out.connect(c).connect(ac.destination);mus=ac.createGain();mus.gain.value=.33;mus.connect(out);
   for(const [n,d] of [['pulse12',.125],['pulse25',.25],['pulse50',.5]]){const re=new Float32Array(28),im=new Float32Array(28);for(let i=1;i<28;i++)re[i]=2/(i*Math.PI)*Math.sin(i*Math.PI*d);WAVE[n]=ac.createPeriodicWave(re,im)}
+  WAVE.piano=ac.createPeriodicWave(new Float32Array(11),new Float32Array([0,1,.52,.3,.2,.11,.09,.05,.035,.02,.012]));
+  {const len=ac.sampleRate*1.9|0,ir=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3.2}hall=ac.createGain();const wet=ac.createGain(),v=ac.createConvolver();v.buffer=ir;wet.gain.value=.3;hall.connect(mus);hall.connect(v).connect(wet).connect(mus)}
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
 const unlock=()=>{try{if(!ac)audio(new (window.AudioContext||webkitAudioContext)());if(ac.state!=='running')ac.resume().catch(()=>{});if(!G&&!beat&&sound===2)music('menu')}catch{}};
 addEventListener('pointerdown',unlock,true);addEventListener('pointerup',unlock,true);addEventListener('keydown',unlock,true);
@@ -45,10 +47,32 @@ const SFX={
 const sfx=(n,...a)=>{if(can())try{SFX[n](...a)}catch{}};
 /* race music: original chip tunes in the spirit of old consoles (two pulse voices, a triangle bass, noise drums) plus the hand-drum groove.
    Everything speeds up as somebody gets close to finishing. */
-let beat=null,mt=0,ms=0,tune='trip',track=store.get('track','mix');
+let beat=null,mt=0,ms=0,tune='fate',track=store.get('track2','fate');
 const DUM=[1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0],TEK=[0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,1],BASS=[110,0,0,110,0,0,131,0,147,0,0,147,0,131,0,0],LEAD=[0,0,440,0,523,0,0,587,0,0,523,0,440,0,392,0];
 const NOTE=n=>{const m=/^([A-G])([#b]?)(\d)$/.exec(n);return m?440*2**(({C:-9,D:-7,E:-5,F:-4,G:-2,A:0,B:2}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0))/12+(m[3]-4)):0};
 const TUNES={
+  /* epic piano: original pieces, except "king", Edvard Grieg's In the Hall of the Mountain King (1875, public domain) */
+  fate:{name:'لعبة المصير',mood:'الثيم الرئيسي',kind:'epic',bpm:94,box:1,pad:1,lh:'0 . 1 . 2 . 1 . 0 . 1 . 2 . 1 .',drum:'heart',
+    ch:['D3 F3 A3','D3 F3 A3','G3 Bb3 D4','A3 C#4 E4','Bb3 D4 F4','G3 Bb3 D4','A3 C#4 E4','D3 F3 A3'],
+    ld:'A5 . . . F5 . . . D5 . F5 . A5 . . . Bb5 . . A5 . . G5 . F5 . . . . . . . G5 . . . D5 . . . Bb4 . D5 . G5 . . . A5 . . G5 . . E5 . C#5 . . . E5 . . . F5 . . . D5 . F5 . Bb5 . . . A5 . . . G5 . A5 . Bb5 . . . D6 . . . Bb5 . G5 . A5 . . . C#6 . . . E6 . . . C#6 . A5 . D6 . . . . . A5 . D5 . . . . . . .'},
+  sand:{name:'عرش الرمال',mood:'ممالك وصحراء',kind:'epic',bpm:88,pad:1,lh:'0 . 0 2 1 . 2 . 0 . 0 2 1 . 2 .',drum:'war',
+    ch:['D3 F#3 A3','Eb3 G3 Bb3','D3 F#3 A3','C3 Eb3 G3','D3 F#3 A3','G3 Bb3 D4','Eb3 G3 Bb3','D3 F#3 A3'],
+    ld:'D5 . . . A5 . . . G5 . F#5 . G5 . A5 . Bb5 . . . G5 . . . Eb5 . . . . . . . F#5 . . G5 . . A5 . F#5 . . . D5 . . . C5 . . . Eb5 . G5 . F#5 . Eb5 . C5 . . . D5 . . . A5 . . . D6 . . . C6 . Bb5 . Bb5 . . . D6 . . . G5 . A5 . Bb5 . . . G5 . . . Bb5 . A5 . G5 . F#5 . Eb5 . . . D5 . . . . . . . F#5 . A5 . D6 . . .'},
+  creep:{name:'خطوات في الظلام',mood:'لا تلتفت!',kind:'epic',bpm:108,box:1,lh:'0 . . . 1 . . . 0 . . . 2 . . .',drum:'tick',
+    ch:['E3 G3 B3','E3 G3 B3','F3 A3 C4','B2 D#3 F#3','C3 E3 G3','A2 C3 E3','F#3 A3 C4','B2 D#3 F#3'],
+    ld:'E4 . G4 . B4 . . . A#4 . . . B4 . . . E5 . . . D#5 . . . B4 . . . . . . . F4 . A4 . C5 . . . B4 . . . C5 . . . F5 . . . E5 . . . D#5 . . . B4 . . . E5 . G5 . E5 . C5 . G4 . C5 . E5 . . . D5 . . . C5 . . . A4 . B4 . C5 . . . A4 . C5 . F#5 . . . E5 . D#5 . C5 . . . B4 . . . D#5 . . . F#5 . . . B5 . . .'},
+  titan:{name:'صدام العمالقة',mood:'أبطال ومعارك',kind:'epic',bpm:114,pad:1,lh:'0 . 2 1 0 . 2 . 0 . 2 1 0 . 2 .',drum:'war',
+    ch:['Bb2 D3 F3','F3 A3 C4','G3 Bb3 D4','Eb3 G3 Bb3','Bb2 D3 F3','C3 Eb3 G3','F3 A3 C4','Bb2 D3 F3'],
+    ld:'F4 . . F4 Bb4 . . . D5 . . . C5 . Bb4 . C5 . . . A4 . . . F4 . . . . . . . G4 . . A4 Bb4 . . . D5 . . . G5 . . . F5 . . . Eb5 . D5 . Eb5 . . . . . . . D5 . . . F5 . . . Bb5 . . . A5 . G5 . G5 . . . Eb5 . . . C5 . D5 . Eb5 . . . F5 . . . A5 . . . C6 . . . A5 . F5 . Bb5 . . . . . . . F5 . . F5 Bb5 . . .'},
+  tower:{name:'قفزة بين الأبراج',mood:'سرعة وحماس',kind:'epic',bpm:130,lh:'0 . 1 2 . 1 2 . 0 . 1 2 . 1 2 .',drum:'run',
+    ch:['B2 D3 F#3','G3 B3 D4','D3 F#3 A3','A2 C#3 E3','B2 D3 F#3','G3 B3 D4','E3 G3 B3','F#3 A#3 C#4'],
+    ld:'F#5 . . F#5 . . D5 . E5 . . F#5 . . . . G5 . . F#5 . . D5 . B4 . . D5 . . . . A5 . . A5 . . F#5 . G5 . . A5 . . D6 . C#6 . . A5 . . E5 . . . E5 . F#5 . G5 . F#5 . B5 . . A5 . F#5 . . D5 . E5 . F#5 . G5 . B5 . . D6 . B5 . . G5 . A5 . G5 . E5 . G5 . . B5 . G5 . . E5 . F#5 . G5 . F#5 . . A#5 . . C#6 . . . A#5 . F#5 . . .'},
+  dawn:{name:'شروق الواحة',mood:'هادئة ومهيبة',kind:'epic',bpm:80,pad:1,lh:'0 . 1 . 2 . 1 . 0 . 1 . 2 . 1 .',drum:'heart',
+    ch:['F3 A3 C4','Bb2 D3 F3','F3 A3 C4','C3 E3 G3','D3 F3 A3','Bb2 D3 F3','C3 E3 G3','F3 A3 C4'],
+    ld:'C5 . . . F5 . . . . . G5 . A5 . . . Bb5 . . . A5 . . . F5 . . . . . . . A5 . . . C6 . . . . . A5 . G5 . F5 . G5 . . . . . E5 . C5 . . . . . . . D5 . . . F5 . . . A5 . . . G5 . F5 . D5 . . . Bb5 . . . A5 . G5 . F5 . . . G5 . . . C6 . . . E6 . . . D6 . C6 . F5 . A5 . C6 . . . F6 . . . . . . .'},
+  king:{name:'ملك الجبل',mood:'كلاسيكية لغريغ',kind:'epic',bpm:104,lh:'0 . . . 2 . . . 0 . . . 2 . . .',drum:'tick',
+    ch:['B2 D3 F#3','C#3 F3 G3','B2 D3 F#3','D3 F#3 A3','B2 D3 F#3','C#3 F3 G3','B2 D3 F#3','D3 F#3 A3'],
+    ld:'B3 . C#4 . D4 . E4 . F#4 . D4 . F#4 . . . F4 . C#4 . F4 . . . E4 . C4 . E4 . . . B3 . C#4 . D4 . E4 . F#4 . D4 . F#4 . B4 . A4 . F#4 . D4 . F#4 . A4 . . . . . . . B4 . C#5 . D5 . E5 . F#5 . D5 . F#5 . . . F5 . C#5 . F5 . . . E5 . C5 . E5 . . . B4 . C#5 . D5 . E5 . F#5 . D5 . F#5 . B5 . A5 . F#5 . D5 . F#5 . A5 . . . . . . .'},
   trip:{name:'المغامرة',bpm:104,swing:.22,bass:[1,0,0,0,2,0,1,0,1.5,0,0,0,2,0,1.5,0],
     ch:['F3 A3 C4','D3 F3 A3','Bb3 D4 F4','C3 E3 G3','F3 A3 C4','F3 A3 Eb4','Bb3 D4 F4','C3 E3 Bb3'],
     ld:'A4 . C5 . . F5 . E5 . . C5 . D5 . C5 . D5 . F5 . . A5 . G5 . F5 . . D5 . . . Bb4 . D5 . . G5 . F5 . . D5 . E5 . D5 . C5 . E5 . G5 . . Bb5 . A5 . G5 . . . . A5 . . F5 . C5 . . A5 . Bb5 . A5 . F5 . A5 . . G5 . F5 . . Eb5 . F5 . A5 . . . Bb5 . A5 . G5 . F5 . D5 . F5 . G5 . A5 . G5 . . E5 . C5 . . E5 . G5 . F5 . . .'},
@@ -62,7 +86,7 @@ const TUNES={
     ch:['D3 F3 A3','D3 F3 A3','Bb3 D4 F4','C3 E3 G3','D3 F3 A3','G3 Bb3 D4','Bb3 D4 F4','A3 C#4 E4'],
     ld:'D5 . A4 D5 . F5 . D5 A5 . G5 . F5 . E5 . F5 . D5 . A4 . C5 . D5 . . . . . A4 C5 D5 . Bb4 D5 . F5 . Bb5 A5 . F5 . D5 . Bb4 . C5 . E5 . G5 . E5 . C6 . Bb5 . G5 . E5 . A5 . . F5 . . D5 . F5 . A5 . D6 . C6 . Bb5 . G5 . D5 . G5 . Bb5 . A5 . G5 . . . F5 . F5 . D5 . Bb4 . D5 . F5 . G5 . F5 . E5 . C#5 . A4 . C#5 . E5 . G5 . A5 . . .'},
   oasis:{name:'طبول الواحة',bpm:108}};
-for(const t of Object.values(TUNES))if(t.ld){t.ld=t.ld.split(' ').map(NOTE);t.ch=t.ch.map(c=>c.split(' ').map(NOTE))}
+for(const t of Object.values(TUNES))if(t.ld){t.ld=t.ld.split(' ').map(NOTE);t.ch=t.ch.map(c=>c.split(' ').map(NOTE));if(t.lh)t.lh=t.lh.split(' ').map(x=>x==='.'?-1:+x)}
 function drums(at,s,heat){
   const b=s%16,bar=(s>>4)%4;
   if(DUM[b])osc(135,58,at,.2,.75,'sine',mus);if(TEK[b]||(heat>.7&&b%4===2))hiss(at,.05,.5,2300,1700,1.3,'bandpass',mus);
@@ -70,8 +94,23 @@ function drums(at,s,heat){
   if(BASS[b])osc(BASS[b]*(bar===3?.89:1),BASS[b]*(bar===3?.89:1),at,.16,.3,'triangle',mus);
   if(LEAD[b]&&(bar%2||heat>.45))osc(LEAD[b]*(heat>.75?2:1),LEAD[b]*(heat>.75?2:1),at,.13,.1,'square',mus);
 }
+/* a struck string: rich overtones that die away, a touch of hammer, and the room around it */
+function key(f,at,v,len=1.1){osc(f,f,at,len*Math.min(1.5,Math.sqrt(330/f)+.35),v,'piano',hall);if(v>.12)hiss(at,.018,v*.22,2400,1500,1,'bandpass',hall)}
+function pad(f,at,len,v){for(const d of [.997,1.004]){const o=ac.createOscillator(),n=ac.currentTime+at,g=ac.createGain();o.type='triangle';o.frequency.value=f*d;g.gain.setValueAtTime(.0001,n);g.gain.linearRampToValueAtTime(v,n+len*.45);g.gain.linearRampToValueAtTime(.0001,n+len*1.15);o.connect(g).connect(hall);o.start(n);o.stop(n+len*1.2)}}
+function boom(at,v){osc(98,46,at,.5,v,'sine',hall);hiss(at,.09,v*.3,420,160,.7,'bandpass',hall)}
+function epic(t,at,s,heat){
+  const n=t.ld.length,i=s%n,b=i%16,bar=i>>4,c=t.ch[bar],again=Math.floor(s/n)%2,six=15/(t.bpm*(1+heat*.32)),f=t.ld[i];
+  if(f){key(f,at,.3);if(again||heat>.55)key(f/2,at+.006,.16);if(t.box&&!again)osc(f*2,f*2,at,.5,.05,'sine',hall)}
+  const l=t.lh[b];if(l>=0)key(c[l]*(l===0&&b===0?.5:1),at,b%8?.13:.2,.8);
+  if(b===0){if(t.pad)c.forEach(x=>pad(x,at,six*16,.05));if(again||heat>.4)key(c[0]/2,at,.2,1.6)}
+  const big=heat>.6||again;
+  if(t.drum==='heart'){if(b===0||b===3)boom(at,b?.28:.42)}
+  else if(t.drum==='war'){if(b===0||b===8||(big&&(b===6||b===14)))boom(at,b%8?.35:.6);if(b%4===2)hiss(at,.05,.12,1500,900,1,'bandpass',hall);if(bar%4===3&&b>11)hiss(at,.05,.1+.05*(b-11),1900,1300,.9,'bandpass',hall)}
+  else if(t.drum==='tick'){if(b%4===0)hiss(at,.02,b?.12:.2,3200,2600,3,'bandpass',hall);if(b===0&&(bar%2===0||big))boom(at,.4)}
+  else{if(b===0||b===6||b===10)boom(at,.45);if(b===4||b===12)hiss(at,.1,.26,2600,1300,.7,'bandpass',hall);if(b%2===0)hiss(at,.02,.07,8500,7500,1,'highpass',mus)}
+}
 function step(at,s,heat){
-  const t=TUNES[tune]||TUNES.hop;if(!t.ld)return drums(at,s,heat);
+  const t=TUNES[tune]||TUNES.fate;if(t.kind==='epic')return epic(t,at,s,heat);if(!t.ld)return drums(at,s,heat);
   if(t.swing&&s%2)at+=t.swing*15/t.bpm;const n=t.ld.length,i=s%n,b=i%16,c=t.ch[i>>4],second=Math.floor(s/n)%2;
   if(t.ld[i]){let len=1;while(len<4&&!t.ld[(i+len)%n])len++;osc(t.ld[i],t.ld[i],at,.075*len+.03,.2,second?'pulse25':'pulse50',mus)}
   if(b%2===0||heat>.6){const f=c[(b>>1)%3]*2;osc(f,f,at,.06,.07,'pulse12',mus)}          // quick broken chord
@@ -83,7 +122,7 @@ const nextTune=()=>{const k=Object.keys(TUNES);tune=TUNES[track]?track:k[(k.inde
 /* what: true for a match, 'menu' for the gentle tune behind the menu, or a number of ms to let a tune be heard */
 function music(what){
   clearInterval(beat);beat=null;if(!what)return;const menu=what==='menu',till=typeof what==='number'?Date.now()+what:0;
-  if(menu)tune='trip';else nextTune();if(mus)mus.gain.value=menu?.2:.33;ms=0;mt=0;
+  if(menu)tune='fate';else nextTune();if(mus)mus.gain.value=(menu?.26:.36)*(TUNES[tune].kind==='epic'?1.2:1);ms=0;mt=0;
   beat=setInterval(()=>{
     if(menu?G:till?Date.now()>till||G:!G?.run)return till&&!G?music('menu'):music(false);
     if(sound<2||!can()||document.hidden){mt=0;return}
@@ -420,11 +459,12 @@ addEventListener('keydown',e=>{if(!G||e.repeat)return;const big=LEVELS[G.lv][1]>
 $('egg').onclick=()=>{foe=SLOW;store.set('foe',foe);menu()};
 
 /* looks and music */
-const mark=()=>{for(const [id,v] of [['looks',look],['shapes',shape],['tracks',track]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+const mark=()=>{for(const [id,v] of [['looks',look],['shapes',shape],['tracks',track],['epics',track]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
 $('shapes').replaceChildren(...Object.entries(SHAPES).map(([v,n])=>{const b=el('button'),c=el('canvas');b.dataset.v=v;c.width=132;c.height=108;const x=c.getContext('2d');x.scale(2,2);piece(x,33,42,25,15,1,0,v);piece(x,33,27,25,15,0,0,v);b.append(c,el('span','',n));return b}));
-$('tracks').replaceChildren(...[['mix','منوّعة'],...Object.entries(TUNES).map(([v,t])=>[v,t.name])].map(([v,n])=>{const b=el('button','',n);b.dataset.v=v;return b}));
+const songs=(id,a)=>$(id).replaceChildren(...a.map(([v,n,m])=>{const b=el('button','',n);b.dataset.v=v;if(m)b.append(el('small','',m));return b}));
+songs('epics',[...Object.entries(TUNES).filter(([,t])=>t.kind).map(([v,t])=>[v,t.name,t.mood]),['mix','على كيفك','لحن مختلف كل جولة']]);songs('tracks',Object.entries(TUNES).filter(([,t])=>!t.kind).map(([v,t])=>[v,t.name]));
 const opt=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(b){f(b.dataset.v);mark();[...bd,demo].forEach(b=>b.dirty=true)}};
-opt('looks',v=>{look=v;store.set('look',v);paint()});opt('shapes',v=>{shape=v;store.set('shape',v);sfx('clack',0,3)});opt('tracks',v=>{track=v;store.set('track',v);if(sound<2)setSound(2);if(!G)music(6500)});
+opt('looks',v=>{look=v;store.set('look',v);paint()});opt('shapes',v=>{shape=v;store.set('shape',v);sfx('clack',0,3)});for(const id of ['tracks','epics'])opt(id,v=>{track=v;store.set('track2',v);if(sound<2)setSound(2);if(!G)music(9000)});
 $('fun').onclick=()=>{mark();$('deco').showModal()};$('decox').onclick=()=>$('deco').close();$('deco').onclick=e=>{if(e.target===$('deco'))$('deco').close()};$('deco').addEventListener('close',()=>{if(!G)music('menu')});
 
 /* the menu picture plays itself */
