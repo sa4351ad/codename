@@ -127,7 +127,7 @@ class Board{
       const s=this.p[i],ok=this.sel>=0&&i!==this.sel&&s.length<this.cap;let still=0;
       this.poleCol=this.lock[i]?['#ffe58a','#d99a0b']:ok?['#ffffff','#7fe3a0']:['#f3d3a0','#a96a34'];
       s.forEach((r,j)=>{const y=g.base-j*g.h;
-        if(r.a){let t=(now-r.a.t)/(calm?60:210);if(t>=1)r.a=null;else{busy=true;mv.push([r,i,x,y,t]);return}}
+        if(r.a){let t=Math.max(0,now-r.a.t)/(calm?60:210);if(t>=1)r.a=null;else{busy=true;mv.push([r,i,x,y,t]);return}}
         if(i===this.sel&&j===s.length-1){mv.push([r,i,x,g.hov+Math.sin((now-this.t0)/170)*2.5,2]);return}
         this.ring(x,y,g,r.k,this.lock[i]);still=j+1});
       this.pole(x,g.base-still*g.h+(still?g.h*.06:0),tip,g,this.poleCol);
