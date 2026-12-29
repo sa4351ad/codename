@@ -43,7 +43,7 @@ input{border:2px solid var(--edge);border-radius:12px;padding:8px 12px;min-heigh
 #code{font-size:22px;font-weight:800;letter-spacing:.2em;text-align:center;direction:ltr}
 #room{font:400 64px/1 Lalezar,sans-serif;letter-spacing:.12em;direction:ltr;color:var(--red)}
 .note{margin:0;font-size:15px}
-#who,#fun{background:var(--card);border-radius:14px;padding:6px 16px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#who,#fun,#mute{background:var(--card);border-radius:14px;padding:6px 16px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .seg.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.seg.six button{font-size:20px}
 .bots button{display:grid;justify-items:center;gap:2px;padding:8px 2px;font-size:15px}.bots svg{display:block}.bots [aria-pressed=true]{outline:4px solid var(--sun);outline-offset:-1px}.bots [aria-pressed=true] svg{animation:hop .5s}@keyframes hop{40%{transform:translateY(-9px) scale(1.08)}}#foe svg{display:block;margin:auto}#foe:empty{display:none}#gin,#glink{display:grid;gap:8px;justify-items:center}.gb{min-height:44px;color-scheme:light}.or{font-weight:700}
 .seg.four button{padding:6px 2px;font-size:15px}
@@ -59,7 +59,8 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 #in form,#my{display:grid;gap:12px}#my h3{margin:8px 0 -4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#nums div{background:var(--ink);color:#fff;border-radius:14px;padding:8px}#nums b{display:block;font:400 34px/1.1 Lalezar,sans-serif}
 #hist li{display:block}#hist .won{background:var(--won)}#hist span{font-weight:500}#hist small{display:block}
-#fun{background:var(--sun);color:#06384a;flex:none}.tops{display:flex;justify-content:space-between;gap:10px}
+#fun{background:var(--sun);color:#06384a;flex:none}.pair{display:flex;gap:8px;flex:none}#mute{padding:6px 11px;display:grid;place-items:center}#mute[aria-pressed=false] .off{display:none}
+.tops{display:flex;justify-content:space-between;gap:10px}
 #bots button:last-child{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:start}#bots button:last-child svg{flex:none}#bots button:last-child span{display:block;font-size:19px}
 .seg.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.seg.five button{display:grid;justify-items:center;padding:6px 2px;font-size:14px}.seg.five canvas{width:100%;max-width:66px;height:auto}
 #deco fieldset{margin-bottom:16px}
@@ -69,7 +70,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 </style>
 <main id="menu">
  <div class="bg"></div>
- <div class="wrap"><div class="tops"><button id="who">تسجيل الدخول</button><button id="fun">دلّع لعبتك</button></div>
+ <div class="wrap"><div class="tops"><button id="who">تسجيل الدخول</button><span class="pair"><button id="mute" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 18V6l11-3v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.500" cy="18" r="3" fill="currentColor"/><circle cx="17.500" cy="15" r="3" fill="currentColor"/><path class="off" d="M3 3l18 18" stroke="#e2322f" stroke-width="3" stroke-linecap="round"/></svg></button><button id="fun">دلّع لعبتك</button></span></div>
   <h1>تحدي الحلقات</h1>
   <p class="rule">اجمع كل لون على عمود واحد قبل الجميع.</p>
   <div id="demo" aria-hidden="true"></div>
@@ -129,7 +130,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 #end h2{font-size:42px;overflow-wrap:anywhere}#end svg{width:120px;justify-self:center}#end p{margin:0;font-weight:700}
 </style>
 <section id="game" hidden>
- <div class="bar"><button id="quit">خروج</button><span class="mid"><span id="clock">0:00</span><small id="rn"></small></span><button id="snd">صوت وإيقاع</button></div>
+ <div class="bar"><button id="quit">خروج</button><span class="mid"><span id="clock">0:00</span><small id="rn"></small></span><button id="snd">صوت وموسيقى</button></div>
  <div class="side" id="A"></div><div id="ops"></div>
 </section>
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="et" hidden><div>
