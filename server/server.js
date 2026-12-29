@@ -4,7 +4,7 @@ const PORT=process.env.PORT||8787,ORIGINS=(process.env.ORIGINS||'https://ring-ch
 const COUNT=2400,NEXT=+process.env.NEXT_MS||3400,GRACE=+process.env.GRACE_MS||120000;
 const clean=n=>typeof n==='string'?n.normalize('NFKC').replace(/[\p{C}<>]/gu,'').replace(/\s+/g,' ').trim().slice(0,14):'';
 const digits=s=>typeof s==='string'?s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)):'';
-const ipOf=q=>String(q.headers['x-forwarded-for']||q.socket.remoteAddress).split(',')[0].trim();
+const ipOf=q=>String(q.headers['cf-connecting-ip']||q.headers['x-forwarded-for']||q.socket.remoteAddress).split(',')[0].trim();
 
 /* rate limits, in memory */
 const hits=new Map();
@@ -22,7 +22,7 @@ async function api(q,path,body){
     if(name.length<2)return[400,{e:'الاسم يحتاج حرفين على الأقل.'}];if(!/^\d{4,8}$/.test(pin))return[400,{e:'الرقم السري من 4 إلى 8 أرقام.'}];
     if(over('ip'+ip,40,Q)||(path==='register'&&over('rg'+ip,12,4*Q)))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];
     if(path==='register'){if(/^\d+$/.test(pin)&&new Set(pin).size===1)return[400,{e:'اختر رقماً سرياً أصعب من تكرار رقم واحد.'}];const r=await db.register(name,pin);return r?[200,r]:[409,{e:'الاسم محجوز. جرّب اسماً آخر أو سجّل الدخول.'}]}
-    const k='l'+name.toLowerCase();if(over(k+ip,8,Q)||over(k,60,4*Q))return[429,{e:'محاولات كثيرة على هذا الاسم. انتظر ربع ساعة.'}];
+    const k='l'+name.toLowerCase();if(over(k+ip,8,Q)||over(k,25,4*Q))return[429,{e:'محاولات كثيرة على هذا الاسم. انتظر ربع ساعة.'}];
     const r=await db.login(name,pin);if(r)hits.delete(k+ip);return r?[200,r]:[401,{e:'الاسم أو الرقم السري غير صحيح.'}];
   }
   if(path==='top')return[200,{top:await db.top()}];
