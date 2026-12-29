@@ -48,11 +48,13 @@ function solve(start,cap,width){
 const LEVELS=[['مبتدئ',3,3],['سهل جداً',3,4],['سهل',4,4],['متوسط',5,5],['صعب',5,6],['صعب جداً',6,6],['خبير',7,6],['أسطوري',8,6]];
 /* training opponents: [name, difficulty, ms per move, chance of a wasted move] */
 const BOTS=[['كتكوت صغير','أطفال',3200,.25],['سلحفاة نشيطة','سهل',2200,.15],['ثعلب ماكر','متوسط',1600,.08],['صقر خاطف','متقدم',1150,.04],['نمر شرس','صعب',820,0],['وحش الواحة','أتحداك!',580,0],['تنّون','يكبر معك',0,0]];
-const TARGETS=[1,2,3,5,7,10],MAXP=6;
+const TARGETS=[1,2,3,5,7,10],MAXP=6,CUPMAX=8;
+/* prizes: [key, kind, name, what it takes, how many] ; the counts come from the player's saved history */
+const PRIZES=[['drum','shape','طبول','فز بـ 5 تحديات','won',5],['royal','shape','ملكية','اهزم وحش الواحة','monster',1],['planet','shape','كواكب','فز بجولة أسطورية','legend',1],['candy','world','بلاد الحلوى','فز في غرفة عن بُعد','net',1],['sea','world','أعماق البحر','أنهِ تحدي اليوم 3 مرات','days',3],['space','world','محطة الفضاء','تحدي اليوم 5 أيام متتالية','streak',5]];
 /* one move, by the rules: top ring only, never off a finished pole, never onto a full one */
 function legal(p,a,b,cap){const s=p[a],t=p[b];return a!==b&&!!s&&!!t&&s.length>0&&t.length<cap&&!(s.length===cap&&run(s)===cap)}
 /* surprise cards: won by finishing a colour; ice and fog hit the rival who is furthest ahead, a shield waits for the next hit */
 const CARDS={ice:{name:'تجميد',ms:2500},fog:{name:'ضباب',ms:3500},shield:{name:'درع'}};
 const drawCard=r=>r<.4?'ice':r<.75?'fog':'shield';
 function progress(p){const best={};for(const s of p)if(s.length)best[s[0]]=Math.max(best[s[0]]||0,run(s));return Object.values(best).reduce((a,b)=>a+b,0)}
-if(typeof module!=='undefined')module.exports={CARDS,drawCard,progress,rng,deal,run,solved,solve,LEVELS,BOTS,TARGETS,MAXP,legal};
+if(typeof module!=='undefined')module.exports={CARDS,drawCard,progress,rng,deal,run,solved,solve,LEVELS,BOTS,TARGETS,MAXP,CUPMAX,PRIZES,legal};

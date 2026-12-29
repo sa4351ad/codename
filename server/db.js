@@ -1,5 +1,6 @@
 // Accounts and results. Everything lives in its own schema, "rings": the database is shared with another project.
 const {Pool}=require('pg'),crypto=require('crypto'),{promisify}=require('util');
+const {BOTS,LEVELS}=require('../public/core.js');
 const scrypt=promisify(crypto.scrypt),sha=t=>crypto.createHash('sha256').update(t).digest('hex');
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,max:3,idleTimeoutMillis:20000,connectionTimeoutMillis:10000}):null;
 pool?.on('error',e=>console.error('db idle error',e.code));
@@ -43,7 +44,7 @@ module.exports={
       for(let i=0;i<players.length;i++){const p=players[i];await c.query('INSERT INTO rings.players VALUES($1,$2,(SELECT id FROM rings.users WHERE id=$3),$4,$5,$6)',[id,i,p.uid||null,p.name,p.wins,p.won])}
       await c.query('COMMIT')}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
   },
-  async recent(id){return+(await pool.query("SELECT count(*) FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1 AND m.mode<>'net' AND m.at>now()-interval '1 day'",[id])).rows[0].count},
+  async recent(id){return+(await pool.query("SELECT count(*) FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1 AND m.mode IN('local','bot') AND m.at>now()-interval '1 day'",[id])).rows[0].count},
   async me(id){
     const [a,b,h]=await Promise.all([
       pool.query('SELECT m.mode,count(*)::int n,count(*) FILTER(WHERE p.won)::int w FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1 GROUP BY 1',[id]),
@@ -58,6 +59,13 @@ module.exports={
   async dayEnd(day,id,ms,moves){return(await pool.query('UPDATE rings.daily SET ms=$3,moves=$4 WHERE day=$1 AND user_id=$2 AND ms IS NULL',[day,id,ms,moves])).rowCount},
   async dayTop(day){const [t,c]=await Promise.all([pool.query('SELECT u.name,d.ms,d.moves FROM rings.daily d JOIN rings.users u ON u.id=d.user_id WHERE d.day=$1 AND d.ms IS NOT NULL ORDER BY d.ms,d.moves LIMIT 10',[day]),pool.query('SELECT count(*)::int n FROM rings.daily WHERE day=$1 AND ms IS NOT NULL',[day])]);return{top:t.rows,n:c.rows[0].n}},
   async streak(day,id){const r=(await pool.query("SELECT ($1::date-day) ago FROM rings.daily WHERE user_id=$2 AND ms IS NOT NULL AND day<=$1 ORDER BY day DESC LIMIT 400",[day,id])).rows.map(x=>x.ago);let n=0,want=r[0]===0?0:1;for(const a of r){if(a!==want)break;n++;want++}return n},
+  async crown(id){return(await pool.query("SELECT EXISTS(SELECT 1 FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1 AND p.won AND m.mode='cup') c",[id])).rows[0].c},
+  async prizes(id){return(await pool.query(`WITH mine AS(SELECT m.id,m.mode,m.rounds,p.pos,p.won FROM rings.players p JOIN rings.matches m ON m.id=p.match_id WHERE p.user_id=$1),
+    d AS(SELECT day,day-(row_number() OVER(ORDER BY day))::int grp FROM rings.daily WHERE user_id=$1 AND ms IS NOT NULL)
+    SELECT (SELECT count(*)::int FROM mine WHERE won) won,(SELECT count(*)::int FROM mine WHERE won AND mode IN('net','team','cup')) net,(SELECT count(*)::int FROM mine WHERE won AND mode='cup') cups,
+    (SELECT count(*)::int FROM mine JOIN rings.players q ON q.match_id=mine.id AND q.pos=1 WHERE mine.won AND mode='bot' AND q.name=$2) monster,
+    (SELECT count(*)::int FROM mine,jsonb_array_elements(rounds) r WHERE (r->>'p')::int=pos AND (r->>'l')::int=$3) legend,
+    (SELECT count(*)::int FROM d) days,COALESCE((SELECT max(n)::int FROM(SELECT count(*) n FROM d GROUP BY grp) x),0) streak`,[id,BOTS[5][0],LEVELS.length-1])).rows[0]},
   // only online matches between at least two signed-in players count
-  async top(){return(await pool.query("SELECT u.name,count(*) FILTER(WHERE p.won)::int w,count(*)::int n FROM rings.players p JOIN rings.users u ON u.id=p.user_id JOIN rings.matches m ON m.id=p.match_id WHERE m.mode='net' AND (SELECT count(*) FROM rings.players q WHERE q.match_id=m.id AND q.user_id IS NOT NULL)>1 GROUP BY u.id,u.name HAVING count(*) FILTER(WHERE p.won)>0 ORDER BY w DESC,n LIMIT 20")).rows}
+  async top(){return(await pool.query("SELECT u.name,count(*) FILTER(WHERE p.won)::int w,count(*)::int n FROM rings.players p JOIN rings.users u ON u.id=p.user_id JOIN rings.matches m ON m.id=p.match_id WHERE m.mode IN('net','team','cup') AND (SELECT count(*) FROM rings.players q WHERE q.match_id=m.id AND q.user_id IS NOT NULL)>1 GROUP BY u.id,u.name HAVING count(*) FILTER(WHERE p.won)>0 ORDER BY w DESC,n LIMIT 20")).rows}
 };

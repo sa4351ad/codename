@@ -70,6 +70,12 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 .cards{position:absolute;inset-inline:12px;top:54px;display:flex;gap:10px;z-index:1;pointer-events:none}.cards button{pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:8px;min-height:54px;padding:6px 16px;border-radius:16px;border:3px solid #fff;font-weight:800;color:#fff;animation:pop .35s;box-shadow:0 4px 0 rgba(6,56,74,.45)}.cards .ice{background:#1583c4}.cards .fog{background:#5b6b78}
 .shd{display:none;line-height:0}.sh .shd{display:block}.side.ice::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(190,235,255,.62),rgba(120,200,245,.5));border:6px solid #e9faff;pointer-events:none}.msg{z-index:2}
 #game.solo #ops{display:none}
+#cupd{position:fixed;inset:0;z-index:5;background:var(--ink);overflow:auto;padding:22px 16px;display:grid;place-items:center}#cupd>div{width:min(100%,460px);display:grid;gap:14px;text-align:center;color:#fff}#cupd h2{font-size:36px}#cupk{justify-self:center}#cupb{display:grid;gap:14px}#cupb h3{margin:0 0 6px;color:var(--sun);font-size:18px}
+.duel{display:grid;grid-template-columns:1fr auto;gap:2px 12px;background:#0d556d;border-radius:14px;padding:8px 16px;margin-bottom:8px;text-align:start}.duel.me{outline:3px solid var(--sun)}.duel span{overflow-wrap:anywhere;font-weight:700}.duel span:only-of-type,.duel span:last-child{font-weight:500}.duel .win{color:var(--sun)}.duel .bye{opacity:.7}.duel .lose{opacity:.6;text-decoration:line-through}
+#toast{position:fixed;inset-inline:16px;top:16px;z-index:9;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--sun);color:#06384a;font-weight:800;font-size:19px;border-radius:18px;padding:12px 22px;box-shadow:0 5px 0 #c98f00;text-align:center;animation:pop .35s}
+.cr{vertical-align:-2px;margin-inline-end:5px}.list .th{background:none;padding:4px 2px 0;font-weight:800}.list .th.t0{color:var(--red)}.list .th.t1{color:var(--sea)}.night .list .th.t0{color:#ff8a80}.night .list .th.t1{color:#6cd3ee}.side.t0 .nm{background:#e2322f;color:#fff}.side.t1 .nm{background:#1a74e0;color:#fff}
+#worlds button{display:grid;gap:4px;justify-items:center;align-content:start;padding:6px;overflow:hidden}#worlds i{display:block;position:relative;width:100%;height:52px;border-radius:10px;overflow:hidden}.lock canvas,.lock i{filter:grayscale(1);opacity:.45}.lock{cursor:not-allowed}#shapes small:empty,#worlds small:empty{display:none}#shapes button,#worlds button{align-content:start}#shapes small,#worlds small{font-size:13px;line-height:1.25}
+#worlds{grid-template-columns:repeat(2,minmax(0,1fr))}
 #deco fieldset{margin-bottom:16px}
 @media(max-width:430px){.seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:820px){.tops{grid-column:1/-1}.wrap{grid-template-columns:1.1fr 1fr;column-gap:36px;align-items:center}
@@ -85,7 +91,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
    <button id="daily"><svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><rect x="4" y="7" width="32" height="29" rx="6" fill="#fff" stroke="#06384a" stroke-width="2.500"/><path d="M4 16V13a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v3z" fill="#e2322f" stroke="#06384a" stroke-width="2.500"/><path d="M13 3v7M27 3v7" stroke="#06384a" stroke-width="3" stroke-linecap="round"/><path d="M20 18.500l2.300 4.700 5.200.7-3.800 3.600 1 5.200-4.700-2.500-4.700 2.500 1-5.200-3.800-3.600 5.200-.7z" fill="#ffbf0f" stroke="#06384a" stroke-width="1.500"/></svg><span><b>تحدي اليوم</b><small id="daytxt">لغز واحد للجميع كل يوم</small></span><i id="streak" hidden></i></button>
    <fieldset id="modebox"><legend>ضد من تلعب؟</legend><div class="seg" id="modes">
     <button data-v="local">صديق بجانبي<small>على جهاز واحد</small></button>
-    <button data-v="net">غرفة عن بُعد<small>حتى 6 لاعبين</small></button>
+    <button data-v="net">غرفة عن بُعد<small>فرق وبطولات</small></button>
     <button data-v="bot">تدريب<small>ضد الكمبيوتر</small></button></div></fieldset>
    <div id="names" class="names"><label id="n1w"><span id="l1">اللاعب الأول</span><input id="n1" maxlength="14" autocomplete="off" placeholder="أحمر"></label>
     <label id="n2w">اللاعب الثاني<input id="n2" maxlength="14" autocomplete="off" placeholder="أزرق"></label></div>
@@ -103,6 +109,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
    <div class="net" id="lob" hidden>
     <span>رمز الغرفة</span><div id="room"></div><button class="big alt" id="share">أرسل رابط الدعوة</button>
     <div class="lh"><h2>اللاعبون</h2><span id="cnt"></span></div><ul id="plist" class="list"></ul>
+    <div class="seg" id="ofm"><button data-v="solo">الكل ضد الكل</button><button data-v="team">فرق<small>حتى 3 ضد 3</small></button><button data-v="cup">بطولة<small>حتى 8 لاعبين</small></button></div><p class="note" id="fmsg"></p>
     <div class="sel"><label>المستوى<select id="olv"></select></label><label>الفوز بعد<select id="otg"></select></label><label>أقصى عدد<select id="omx"></select></label></div>
     <label class="chk"><input type="checkbox" id="oes"><span>تزداد الصعوبة مع كل جولة</span></label>
     <label class="chk"><input type="checkbox" id="opw"><span>بطاقات المفاجآت<small>تصيب المتصدر من منافسيك</small></span></label>
@@ -143,6 +150,8 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
  <div class="bar"><button id="quit">خروج</button><span class="mid"><span id="clock">0:00</span><small id="rn"></small></span><button id="snd">صوت وموسيقى</button></div>
  <div class="side" id="A"></div><div id="ops"></div>
 </section>
+<div id="cupd" role="dialog" aria-modal="true" aria-labelledby="cupt" hidden><div><svg id="cupk" viewBox="0 0 120 110" width="110"><path d="M30 8h60v30q0 30-30 30T30 38zM30 16H10q0 30 24 32M90 16h20q0 30-24 32M52 66h16v18H52zM36 84h48v16H36z" fill="#ffcb2e" stroke="#06384a" stroke-width="5" stroke-linejoin="round"/></svg><h2 id="cupt"></h2><div id="cupb"></div><button class="big alt" id="cupx">الخروج من الغرفة</button></div></div>
+<div id="toast" role="status" hidden></div>
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="et" hidden><div>
  <svg id="crown" viewBox="0 0 120 80"><path d="M12 68 4 18l28 22L60 6l28 34 28-22-8 50z" fill="#ffcb2e" stroke="#06384a" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="52" r="7" fill="#e2322f"/><circle cx="34" cy="55" r="5" fill="#1a74e0"/><circle cx="86" cy="55" r="5" fill="#1a74e0"/></svg>
  <span id="foe"></span><h2 id="et"></h2><ol id="rank" class="list"></ol><p id="saved" role="status"></p><button class="big" id="again">تحدٍّ جديد</button><button class="big alt" id="home">القائمة</button></div></div>
@@ -161,7 +170,8 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 <dialog id="deco" aria-labelledby="dt"><div class="dh"><h2 id="dt">دلّع لعبتك</h2><button class="x" id="decox">إغلاق</button></div>
  <button class="big alt" id="inst" hidden>ثبّت اللعبة على جهازك</button><p class="note" id="instm" hidden>من زر المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية».</p>
  <fieldset><legend>الأجواء</legend><div class="seg" id="looks"><button data-v="day">نهار</button><button data-v="night">ليل</button><button data-v="auto">حسب الجهاز</button></div></fieldset>
- <fieldset><legend>شكل القطع</legend><div class="seg five" id="shapes"></div></fieldset>
+ <fieldset><legend>العالم</legend><div class="seg four" id="worlds"></div></fieldset>
+ <fieldset><legend>شكل القطع</legend><div class="seg five" id="shapes"></div><p class="note" id="pnote"></p></fieldset>
  <fieldset><legend>بيانو ملحمي</legend><div class="seg two2" id="epics"></div></fieldset>
  <fieldset><legend>ريترو وطبول</legend><div class="seg" id="tracks"></div><p class="note">اضغط على أي لحن لتسمع مقطعاً منه.</p></fieldset></dialog>
 <dialog id="dayd" aria-labelledby="dayh"><div class="dh"><h2 id="dayh">تحدي اليوم</h2><button class="x" id="dayx">إغلاق</button></div><strong id="dt2"></strong><p class="note" id="dmsg" role="status"></p><button class="big" id="dgo" hidden>ابدأ الآن</button><h3>أسرع اللاعبين اليوم</h3><ol id="dtop" class="list"></ol></dialog>
