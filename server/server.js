@@ -1,6 +1,7 @@
 const http=require('http'),crypto=require('crypto'),{WebSocketServer}=require('ws'),db=require('./db');
-const {deal,solved,legal,LEVELS,TARGETS,MAXP}=require('../public/core.js');
+const {deal,solved,legal,LEVELS,BOTS,TARGETS,MAXP}=require('../public/core.js');
 const PORT=process.env.PORT||8787,ORIGINS=(process.env.ORIGINS||'https://ring-challenge.onrender.com').split(',');
+const GOOGLE=process.env.GOOGLE_CLIENT_ID||'',verify=require('./google');
 const COUNT=2400,NEXT=+process.env.NEXT_MS||3400,GRACE=+process.env.GRACE_MS||120000;
 const clean=n=>typeof n==='string'?n.normalize('NFKC').replace(/[\p{C}<>]/gu,'').replace(/\s+/g,' ').trim().slice(0,14):'';
 const digits=s=>typeof s==='string'?s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)):'';
@@ -14,7 +15,7 @@ setInterval(()=>{const n=Date.now();for(const [k,h] of hits)if(h.t<n)hits.delete
 /* accounts */
 const Q=15*60e3;
 async function api(q,path,body){
-  if(path==='health')return[200,{ok:true,db:await db.init().catch(()=>false)}];
+  if(path==='health')return[200,{ok:true,db:await db.init().catch(()=>false),google:GOOGLE||null}];
   if(!await db.init())return[503,{e:'حفظ النتائج غير متاح الآن.'}];
   const ip=ipOf(q),token=(q.headers.authorization||'').replace(/^Bearer /,'');
   if(path==='register'||path==='login'){
@@ -25,16 +26,26 @@ async function api(q,path,body){
     const k='l'+name.toLowerCase();if(over(k+ip,8,Q)||over(k,25,4*Q))return[429,{e:'محاولات كثيرة على هذا الاسم. انتظر ربع ساعة.'}];
     const r=await db.login(name,pin);if(r)hits.delete(k+ip);return r?[200,r]:[401,{e:'الاسم أو الرقم السري غير صحيح.'}];
   }
+  if(path==='google'){ // sign in, or link Google to the account already signed in; only Google's opaque id is kept
+    if(!GOOGLE)return[503,{e:'الدخول عبر Google غير مفعّل بعد.'}];if(over('gg'+ip,40,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];
+    let sub;try{sub=await verify(body.credential,GOOGLE)}catch(e){console.error('google',e.message);return[401,{e:'لم نتمكن من التحقق من حساب Google. حاول مرة أخرى.'}]}
+    const old=await db.byGoogle(sub),u=await db.who(token);
+    if(u){if(old&&old.id!==u.id)return[409,{e:'حساب Google هذا مرتبط بلاعب آخر.'}];await db.link(u.id,sub);return[200,{name:u.name,token}]}
+    if(old)return[200,await db.enter(old)];
+    if(body.name===undefined)return[200,{fresh:true}];
+    const name=clean(body.name);if(name.length<2)return[400,{e:'الاسم يحتاج حرفين على الأقل.'}];if(over('rg'+ip,12,4*Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];
+    const r=await db.register(name,null,sub);return r?[200,r]:[409,{e:'الاسم محجوز. جرّب اسماً آخر.'}];
+  }
   if(path==='top')return[200,{top:await db.top()}];
   const u=await db.who(token);if(!u)return[401,{e:'سجّل الدخول من جديد.'}];
-  if(path==='me')return[200,{name:u.name,...await db.me(u.id)}];
+  if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,...await db.me(u.id)}];
   if(path==='logout'){await db.logout(token);return[200,{}]}
-  if(path==='delete'){if(over('d'+u.id,6,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];return await db.remove(u.id,digits(body.pin))?[200,{}]:[401,{e:'الرقم السري غير صحيح.'}]}
+  if(path==='delete'){if(over('d'+u.id,6,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];return await db.remove(u,digits(body.pin),clean(body.pin))?[200,{}]:[401,{e:'لم يتطابق ما كتبته.'}]}
   if(path==='match'){ // a game on one device, reported by the page: kept in history, never in the leaderboard
     const {mode,level,target,wins,rounds}=body,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
     if(!['local','bot'].includes(mode)||!int(level,0,LEVELS.length-1)||!TARGETS.includes(target)||!Array.isArray(wins)||wins.length!==2||!wins.every(w=>int(w,0,target))||wins.filter(w=>w===target).length!==1||!Array.isArray(rounds)||rounds.length!==wins[0]+wins[1]||!rounds.every(r=>r&&int(r.l,0,LEVELS.length-1)&&int(r.p,0,1)&&int(r.ms,500,36e5)))return[400,{e:'نتيجة غير صالحة.'}];
     if(await db.recent(u.id)>=300)return[429,{e:'وصلت حد الحفظ اليومي.'}];
-    await db.save(mode,level,target,rounds.map(r=>({l:r.l,p:r.p,ms:r.ms})),[{uid:u.id,name:u.name,wins:wins[0],won:wins[0]===target},{name:mode==='bot'?'الكمبيوتر':clean(body.other)||'لاعب 2',wins:wins[1],won:wins[1]===target}]);return[200,{}]
+    await db.save(mode,level,target,rounds.map(r=>({l:r.l,p:r.p,ms:r.ms})),[{uid:u.id,name:u.name,wins:wins[0],won:wins[0]===target},{name:mode==='bot'?BOTS[body.bot]?.[0]||'الكمبيوتر':clean(body.other)||'لاعب 2',wins:wins[1],won:wins[1]===target}]);return[200,{}]
   }
   return[404,{e:'غير موجود'}];
 }

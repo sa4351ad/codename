@@ -46,7 +46,9 @@ function solve(start,cap,width){
 }
 /* the levels, shared by the page and the server: [name, colours, rings per colour] */
 const LEVELS=[['مبتدئ',3,3],['سهل جداً',3,4],['سهل',4,4],['متوسط',5,5],['صعب',5,6],['صعب جداً',6,6],['خبير',7,6],['أسطوري',8,6]];
+/* training opponents: [name, difficulty, ms per move, chance of a wasted move] */
+const BOTS=[['كتكوت صغير','أطفال',3200,.25],['سلحفاة نشيطة','سهل',2200,.15],['ثعلب ماكر','متوسط',1600,.08],['صقر خاطف','متقدم',1150,.04],['نمر شرس','صعب',820,0],['وحش الواحة','أتحداك!',580,0]];
 const TARGETS=[1,2,3,5,7,10],MAXP=6;
 /* one move, by the rules: top ring only, never off a finished pole, never onto a full one */
 function legal(p,a,b,cap){const s=p[a],t=p[b];return a!==b&&!!s&&!!t&&s.length>0&&t.length<cap&&!(s.length===cap&&run(s)===cap)}
-if(typeof module!=='undefined')module.exports={rng,deal,run,solved,solve,LEVELS,TARGETS,MAXP,legal};
+if(typeof module!=='undefined')module.exports={rng,deal,run,solved,solve,LEVELS,BOTS,TARGETS,MAXP,legal};

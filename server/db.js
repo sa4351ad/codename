@@ -13,7 +13,9 @@ async function init(){
     CREATE INDEX IF NOT EXISTS sessions_user ON rings.sessions(user_id);
     CREATE TABLE IF NOT EXISTS rings.matches(id bigserial PRIMARY KEY,mode text NOT NULL,level int NOT NULL,target int NOT NULL,rounds jsonb NOT NULL,at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS rings.players(match_id bigint NOT NULL REFERENCES rings.matches ON DELETE CASCADE,pos int NOT NULL,user_id bigint REFERENCES rings.users ON DELETE SET NULL,name text NOT NULL,wins int NOT NULL,won boolean NOT NULL,PRIMARY KEY(match_id,pos));
-    CREATE INDEX IF NOT EXISTS players_user ON rings.players(user_id,match_id DESC);`);
+    CREATE INDEX IF NOT EXISTS players_user ON rings.players(user_id,match_id DESC);
+    ALTER TABLE rings.users ALTER COLUMN pin DROP NOT NULL;
+    ALTER TABLE rings.users ADD COLUMN IF NOT EXISTS google text UNIQUE;`);
   return ready=true;
 }
 const key=n=>n.normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
@@ -22,11 +24,15 @@ async function same(pin,h){const [s,k]=h.split(':');return crypto.timingSafeEqua
 async function session(id){const t=crypto.randomBytes(32).toString('base64url');await pool.query('INSERT INTO rings.sessions(token,user_id) VALUES($1,$2)',[sha(t),id]);await pool.query('DELETE FROM rings.sessions WHERE user_id=$1 AND token NOT IN(SELECT token FROM rings.sessions WHERE user_id=$1 ORDER BY at DESC LIMIT 8)',[id]);return t}
 module.exports={
   init,on:()=>!!pool,
-  async register(name,pin){const r=await pool.query('INSERT INTO rings.users(name,name_key,pin) VALUES($1,$2,$3) ON CONFLICT(name_key) DO NOTHING RETURNING id,name',[name,key(name),await hash(pin)]);if(!r.rows[0])return null;return{name:r.rows[0].name,token:await session(r.rows[0].id)}},
-  async login(name,pin){const u=(await pool.query('SELECT id,name,pin FROM rings.users WHERE name_key=$1',[key(name)])).rows[0];const ok=await same(pin,u?u.pin:'00'.repeat(16)+':'+'00'.repeat(32));return u&&ok?{name:u.name,token:await session(u.id)}:null},
-  async who(t){if(!pool||typeof t!=='string'||t.length>80||!t)return null;return(await pool.query('SELECT u.id,u.name FROM rings.sessions s JOIN rings.users u ON u.id=s.user_id WHERE s.token=$1',[sha(t)])).rows[0]||null},
+  async register(name,pin,google=null){const r=await pool.query('INSERT INTO rings.users(name,name_key,pin,google) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id,name',[name,key(name),pin===null?null:await hash(pin),google]);return r.rows[0]?this.enter(r.rows[0]):null},
+  async enter(u){return{name:u.name,token:await session(u.id)}},
+  async byGoogle(sub){return(await pool.query('SELECT id,name FROM rings.users WHERE google=$1',[sub])).rows[0]||null},
+  link:(id,sub)=>pool.query('UPDATE rings.users SET google=$2 WHERE id=$1',[id,sub]),
+  async login(name,pin){const u=(await pool.query('SELECT id,name,pin FROM rings.users WHERE name_key=$1',[key(name)])).rows[0];const ok=await same(pin,u?.pin?u.pin:'00'.repeat(16)+':'+'00'.repeat(32));return u?.pin&&ok?{name:u.name,token:await session(u.id)}:null},
+  async who(t){if(!pool||typeof t!=='string'||t.length>80||!t)return null;return(await pool.query('SELECT u.id,u.name,u.pin IS NOT NULL pin,u.google IS NOT NULL google FROM rings.sessions s JOIN rings.users u ON u.id=s.user_id WHERE s.token=$1',[sha(t)])).rows[0]||null},
   logout:t=>pool.query('DELETE FROM rings.sessions WHERE token=$1',[sha(t)]),
-  async remove(id,pin){const u=(await pool.query('SELECT pin FROM rings.users WHERE id=$1',[id])).rows[0];if(!u||!await same(pin,u.pin))return false;
+  async remove({id},pin,name){const u=(await pool.query('SELECT pin,name FROM rings.users WHERE id=$1',[id])).rows[0];if(!u||!(u.pin?await same(pin,u.pin):key(name)===key(u.name)))return false; // Google-only players confirm with their name
+    
     await pool.query("UPDATE rings.players SET name='لاعب محذوف' WHERE user_id=$1",[id]);await pool.query('DELETE FROM rings.users WHERE id=$1',[id]);return true},
   async save(mode,level,target,rounds,players){
     const c=await pool.connect();

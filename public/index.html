@@ -43,6 +43,7 @@ input{border:2px solid #9ccfdc;border-radius:12px;padding:8px 12px;min-height:46
 .note{margin:0;font-size:15px}
 #who{justify-self:start;background:#fff;border-radius:14px;padding:6px 16px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .seg.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.seg.six button{font-size:20px}
+.bots button{display:grid;justify-items:center;gap:2px;padding:8px 2px;font-size:15px}.bots svg{display:block}.bots [aria-pressed=true]{outline:4px solid var(--sun);outline-offset:-1px}.bots [aria-pressed=true] svg{animation:hop .5s}@keyframes hop{40%{transform:translateY(-9px) scale(1.08)}}#foe svg{display:block;margin:auto}#foe:empty{display:none}#gin,#glink{display:grid;gap:8px;justify-items:center}.gb{min-height:44px;color-scheme:light}.or{font-weight:700}
 .seg.four button{padding:6px 2px;font-size:15px}
 .opts{display:grid;gap:14px}.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;text-align:start}.chk input{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--ink)}
 select{font:inherit;color:inherit;border:2px solid #9ccfdc;border-radius:12px;padding:6px 8px;min-height:46px;width:100%;background:#fff}select:disabled{opacity:1;background:#eef7f9}
@@ -69,11 +70,12 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
    <fieldset id="modebox"><legend>ضد من تلعب؟</legend><div class="seg" id="modes">
     <button data-v="local">صديق بجانبي<small>على جهاز واحد</small></button>
     <button data-v="net">غرفة عن بُعد<small>حتى 6 لاعبين</small></button>
-    <button data-v="bot">الكمبيوتر<small>للتدريب</small></button></div></fieldset>
+    <button data-v="bot">تدريب<small>ضد الكمبيوتر</small></button></div></fieldset>
    <div id="names" class="names"><label id="n1w"><span id="l1">اللاعب الأول</span><input id="n1" maxlength="14" autocomplete="off" placeholder="أحمر"></label>
     <label id="n2w">اللاعب الثاني<input id="n2" maxlength="14" autocomplete="off" placeholder="أزرق"></label></div>
+   <fieldset id="botbox"><legend>اختر خصمك</legend><div class="seg bots" id="bots"></div></fieldset>
    <div id="opts" class="opts">
-    <fieldset><legend>المستوى</legend><div class="seg four" id="levels"></div></fieldset>
+    <fieldset><legend>مستوى اللغز</legend><div class="seg four" id="levels"></div></fieldset>
     <fieldset><legend>كم جولة تحتاج للفوز بالتحدي؟</legend><div class="seg six" id="tgs"></div></fieldset>
     <label class="chk"><input type="checkbox" id="esc"><span>تزداد الصعوبة مع كل جولة</span></label></div>
    <button class="big" id="go">ابدأ التحدي</button>
@@ -106,7 +108,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 .side.watch canvas{cursor:default}
 .msg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:400 clamp(44px,13vmin,96px)/1 Lalezar,sans-serif;color:#fff;text-shadow:0 4px 0 var(--ink),0 0 18px rgba(6,56,74,.6);text-align:center}
 .msg.pop{animation:pop .35s}@keyframes pop{from{transform:scale(.4);opacity:0}}
-.watch .msg{font-size:34px}
+.watch .msg{font-size:27px;align-items:start;padding-top:44px}
 .watch .hud{gap:6px;padding:5px 6px 0}.watch .nm{font-size:15px;padding:0 8px}.watch .prog{height:12px}
 @media(orientation:portrait){
  #game.local #ops{order:0}#game.local #ops .side{transform:rotate(180deg)}#game.local .bar{order:1}#A{order:2}
@@ -125,15 +127,17 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 </section>
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="et" hidden><div>
  <svg id="crown" viewBox="0 0 120 80"><path d="M12 68 4 18l28 22L60 6l28 34 28-22-8 50z" fill="#ffcb2e" stroke="#06384a" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="52" r="7" fill="#e2322f"/><circle cx="34" cy="55" r="5" fill="#1a74e0"/><circle cx="86" cy="55" r="5" fill="#1a74e0"/></svg>
- <h2 id="et"></h2><ol id="rank" class="list"></ol><p id="saved" role="status"></p><button class="big" id="again">تحدٍّ جديد</button><button class="big alt" id="home">القائمة</button></div></div>
+ <span id="foe"></span><h2 id="et"></h2><ol id="rank" class="list"></ol><p id="saved" role="status"></p><button class="big" id="again">تحدٍّ جديد</button><button class="big alt" id="home">القائمة</button></div></div>
 <dialog id="acc" aria-labelledby="acct"><div class="dh"><h2 id="acct">حسابي</h2><button class="x" id="accx">إغلاق</button></div>
- <div id="in"><form id="inf"><p class="note">سجّل لتُحفظ نتائجك وتفتحها من أي جهاز. استخدم لقباً لا اسمك الكامل، لأن الآخرين يرونه.</p>
+ <div id="in"><form id="nick" hidden><p class="note">أهلاً بك! اختر لقباً يظهر للاعبين. لا نحفظ بريدك ولا اسمك في Google.</p><label>لقبك في اللعبة<input id="nn" maxlength="14" autocomplete="off" required></label><button class="big" type="submit">ابدأ اللعب</button><button class="plain" type="button" id="nback">رجوع</button><p class="note" id="nst" role="status"></p></form><form id="inf"><p class="note">سجّل لتُحفظ نتائجك وتفتحها من أي جهاز. استخدم لقباً لا اسمك الكامل، لأن الآخرين يرونه.</p>
+  <div id="gin" hidden><div class="gb"></div><span class="or">أو باسم ورقم سري</span></div>
   <label>الاسم<input id="un" maxlength="14" autocomplete="username" required></label><label>الرقم السري (4 إلى 8 أرقام)<input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required></label>
   <div class="two"><button class="big" id="login" type="submit">دخول</button><button class="big alt" id="reg" type="button">حساب جديد</button></div>
   <p class="note" id="ist" role="status">لا تستخدم رقم بطاقتك البنكية أو جوالك. لا يمكن استعادة الرقم إن نسيته.</p></form></div>
  <div id="my" hidden><strong id="mn"></strong><p class="note" id="mst" role="status"></p><div id="nums"></div>
+  <div id="glink" hidden><span class="note">اربط حساب Google لتدخل دون رقم سري:</span><div class="gb"></div></div><p class="note" id="gok" hidden>حسابك مرتبط بـ Google.</p>
   <h3>أسرع وقت لك</h3><ul id="best" class="list"></ul><h3>المتصدرون عن بُعد</h3><ol id="top" class="list"></ol><h3>سجل التحديات</h3><ul id="hist" class="list"></ul>
   <button class="big alt" id="out">تسجيل الخروج</button><button class="plain" id="del">حذف الحساب</button>
-  <div id="delbox" class="net" hidden><p class="note">يُحذف حسابك وسجلك نهائياً. اكتب رقمك السري للتأكيد.</p><input id="delpin" type="password" inputmode="numeric" maxlength="8" aria-label="الرقم السري" autocomplete="off"><button class="big" id="delgo">احذف نهائياً</button></div></div>
+  <div id="delbox" class="net" hidden><p class="note" id="delmsg"></p><input id="delpin" type="password" inputmode="numeric" maxlength="8" aria-label="التأكيد" autocomplete="off"><button class="big" id="delgo">احذف نهائياً</button></div></div>
 </dialog>
 <script src="core.js"></script><script src="game.js"></script></body></html>
