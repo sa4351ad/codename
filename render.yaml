@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ring-challenge-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: ring-challenge
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: node server/server.js
+    healthCheckPath: /api/health
+    buildFilter:
+      paths:
+        - server/**
+        - public/core.js
+    envVars:
+      - key: ORIGINS
+        value: https://ring-challenge.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sana-db
+          property: connectionString
