@@ -79,8 +79,33 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
 #worlds{grid-template-columns:repeat(2,minmax(0,1fr))}
 #deco fieldset{margin-bottom:16px}
 @media(max-width:430px){.seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:820px){.tops{grid-column:1/-1}.wrap{grid-template-columns:1.1fr 1fr;column-gap:36px;align-items:center}
-#demo{grid-column:1;grid-row:4;height:380px}.panel{grid-column:2;grid-row:2/5}#menu h1{align-self:end}}
+.c1,.c2{display:grid;gap:14px;align-content:start;min-width:0}.c1:not(:has(>:not([hidden]))),[data-m=room] .c1,[data-m=room] .c2{display:none}.lc{display:grid;gap:10px;align-content:start;min-width:0}
+/* tablets and computers: the whole menu fills one screen, no page scrolling */
+@media(min-width:700px){
+ #menu{height:100dvh;min-height:540px;place-items:stretch;grid-template-rows:minmax(0,1fr);padding:clamp(10px,1.8dvh,22px) clamp(16px,2.4vw,52px) clamp(18px,2.8dvh,32px)}
+ .bg,.wrap{grid-area:1/1}.wrap{max-width:none;height:100%;min-height:0;gap:clamp(8px,1.4dvh,18px) clamp(18px,2.4vw,48px)}
+ #menu h1{font-size:min(6.2vw,13dvh)}#menu .rule{font-size:clamp(15px,2dvh,22px)}#demo{height:auto;min-height:0;overflow:hidden}
+ .panel{--g:clamp(8px,1.5dvh,18px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(16px,2vw,36px);padding:clamp(12px,2dvh,26px) clamp(16px,1.6vw,32px);min-height:0;overflow:auto;font-size:clamp(15px,1.95dvh,23px)}
+ .c1,.c2,.opts{gap:var(--g);align-content:stretch}.c1{grid-template-rows:auto minmax(0,1fr)}.c1 #names{order:-1}.c1:has(#names:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+ .c2{grid-template-rows:minmax(0,1fr) auto}.opts{grid-template-rows:minmax(0,2fr) minmax(0,1fr) auto auto}
+ .panel fieldset{position:relative;display:grid;grid-template-rows:minmax(0,1fr);min-height:0}.c1 .seg,.c2 .seg{grid-auto-rows:minmax(0,1fr)}
+ .seg button{font-size:1.05em}.seg small{font-size:.8em}.seg.four button{font-size:1em}.seg.six button{font-size:1.35em}#modes button{padding-block:clamp(6px,1.4dvh,18px)}
+ .bots button{align-content:center;font-size:.95em;padding:2px}.bots svg{height:clamp(30px,8.4dvh,120px);width:auto}#bots button:last-child span{font-size:1.25em}
+ #bots,#egg{grid-area:1/1}#egg{align-self:end;justify-self:end;z-index:1;color:#fff;min-height:32px;margin:0 8px 3px;font-size:.88em}#botbox:has(#egg:not([hidden])) #bots button:last-child{padding-bottom:26px}.panel .big{font-size:1.35em;min-height:clamp(46px,7dvh,80px)}.chk{min-height:clamp(36px,4.6dvh,52px)}.chk small{font-size:.82em}
+ .panel:not([data-m=bot]) .c1 #modebox{grid-row:span 2}.panel:not([data-m=bot]) #modes{grid-template-columns:1fr}.panel:not([data-m=bot]) #modes button{font-size:1.5em}
+ #net{align-content:center;gap:var(--g);grid-row:1/-1}#net .note{font-size:1em}
+ #lob{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2vw,36px)}#room{font-size:min(9dvh,96px)}
+ #daily{padding:clamp(6px,1.4dvh,16px) 18px}}
+@media(min-width:700px) and (orientation:landscape){
+ .wrap{grid-template-columns:minmax(0,.72fr) minmax(0,1.6fr);grid-template-rows:auto auto auto auto minmax(0,1fr)}
+ .tops{grid-column:1/-1}.panel{grid-column:2;grid-row:2/6}#menu h1{padding-top:1dvh}#menu h1,#menu .rule,#daily,#demo{grid-column:1}#daily{grid-row:4}#demo{grid-row:5}}
+@media(min-width:700px) and (orientation:portrait){
+ .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,.2fr) auto minmax(0,1fr)}#menu h1{font-size:min(11vw,7dvh)}.tops{grid-row:1}#menu h1{grid-row:2}#menu .rule{grid-row:3}#demo{grid-row:4;width:min(100%,46dvh);justify-self:center}#daily{grid-row:5}.panel{grid-row:6}
+ .panel{font-size:clamp(14.5px,1.55dvh,23px)}.bots svg{height:clamp(30px,4.1dvh,70px)}.wrap:has([data-m=room]) :is(.rule,#daily){display:none}#lob{gap:18px}.lc{gap:8px}#room{font-size:52px}}
+.dots{display:none}@media(min-width:700px) and (min-height:720px) and (orientation:landscape){.dots{--d:min(1.9dvh,1vw);display:flex;flex-wrap:wrap;gap:3px;justify-content:center;width:calc(4*var(--d) + 10px);margin:1dvh auto 0}.dots b{box-sizing:border-box;width:var(--d);height:var(--d);border-radius:50%;border:1.5px solid #fff}}
+@media(min-width:700px) and (max-height:559px){#menu{height:auto;min-height:620px}.wrap{min-height:580px}}
+@media(min-width:700px) and (max-height:640px){.lc{gap:7px}}
+@media(min-width:700px) and (max-height:760px){#lob .list{gap:4px}#lob .list li{padding:3px 10px}#lob .list button{min-height:38px}}
 </style>
 <main id="menu">
  <div class="bg"></div>
@@ -88,8 +113,9 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
   <h1>تحدي الحلقات</h1>
   <p class="rule">اجمع كل لون على عمود واحد قبل الجميع.</p>
   <div id="demo" aria-hidden="true"></div>
+  <button id="daily"><svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><rect x="4" y="7" width="32" height="29" rx="6" fill="#fff" stroke="#06384a" stroke-width="2.500"/><path d="M4 16V13a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v3z" fill="#e2322f" stroke="#06384a" stroke-width="2.500"/><path d="M13 3v7M27 3v7" stroke="#06384a" stroke-width="3" stroke-linecap="round"/><path d="M20 18.500l2.300 4.700 5.200.7-3.800 3.600 1 5.200-4.700-2.500-4.700 2.500 1-5.200-3.800-3.600 5.200-.7z" fill="#ffbf0f" stroke="#06384a" stroke-width="1.500"/></svg><span><b>تحدي اليوم</b><small id="daytxt">لغز واحد للجميع كل يوم</small></span><i id="streak" hidden></i></button>
   <section class="panel">
-   <button id="daily"><svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><rect x="4" y="7" width="32" height="29" rx="6" fill="#fff" stroke="#06384a" stroke-width="2.500"/><path d="M4 16V13a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v3z" fill="#e2322f" stroke="#06384a" stroke-width="2.500"/><path d="M13 3v7M27 3v7" stroke="#06384a" stroke-width="3" stroke-linecap="round"/><path d="M20 18.500l2.300 4.700 5.200.7-3.800 3.600 1 5.200-4.700-2.500-4.700 2.500 1-5.200-3.800-3.600 5.200-.7z" fill="#ffbf0f" stroke="#06384a" stroke-width="1.500"/></svg><span><b>تحدي اليوم</b><small id="daytxt">لغز واحد للجميع كل يوم</small></span><i id="streak" hidden></i></button>
+   <div class="c1">
    <fieldset id="modebox"><legend>ضد من تلعب؟</legend><div class="seg" id="modes">
     <button data-v="local">صديق بجانبي<small>على جهاز واحد</small></button>
     <button data-v="net">غرفة عن بُعد<small>فرق وبطولات</small></button>
@@ -97,6 +123,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
    <div id="names" class="names"><label id="n1w"><span id="l1">اللاعب الأول</span><input id="n1" maxlength="14" autocomplete="off" placeholder="أحمر"></label>
     <label id="n2w">اللاعب الثاني<input id="n2" maxlength="14" autocomplete="off" placeholder="أزرق"></label></div>
    <fieldset id="botbox"><legend>اختر خصمك</legend><div class="seg bots" id="bots"></div><button class="plain" id="egg" hidden>إرجاع تنّون إلى بيضة</button></fieldset>
+   </div><div class="c2">
    <div id="opts" class="opts">
     <fieldset><legend>مستوى اللغز</legend><div class="seg four" id="levels"></div></fieldset>
     <fieldset><legend>كم جولة تحتاج للفوز بالتحدي؟</legend><div class="seg six" id="tgs"></div></fieldset>
@@ -107,14 +134,15 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
     <button class="big" id="host">أنشئ غرفة</button>
     <div class="join"><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="رمز الغرفة"><button class="big alt" id="join">انضم</button></div>
     <p class="note" id="netmsg" role="status">أنشئ غرفة واختر إعداداتها، أو اكتب رمز غرفة صديقك.</p></div>
-   <div class="net" id="lob" hidden>
+   </div>
+   <div class="net" id="lob" hidden><div class="lc">
     <span>رمز الغرفة</span><div id="room"></div><button class="big alt" id="share">أرسل رابط الدعوة</button>
-    <div class="lh"><h2>اللاعبون</h2><span id="cnt"></span></div><ul id="plist" class="list"></ul>
+    <div class="lh"><h2>اللاعبون</h2><span id="cnt"></span></div><ul id="plist" class="list"></ul></div><div class="lc">
     <div class="seg" id="ofm"><button data-v="solo">الكل ضد الكل</button><button data-v="team">فرق<small>حتى 3 ضد 3</small></button><button data-v="cup">بطولة<small>حتى 8 لاعبين</small></button></div><p class="note" id="fmsg"></p>
     <div class="sel"><label>المستوى<select id="olv"></select></label><label>الفوز بعد<select id="otg"></select></label><label>أقصى عدد<select id="omx"></select></label></div>
     <label class="chk"><input type="checkbox" id="oes"><span>تزداد الصعوبة مع كل جولة</span></label>
     <label class="chk"><input type="checkbox" id="opw"><span>بطاقات المفاجآت<small>تصيب المتصدر من منافسيك</small></span></label>
-    <p class="note" id="lmsg" role="status"></p><button class="big" id="start">ابدأ التحدي</button><button class="plain" id="cancel">الخروج من الغرفة</button></div>
+    <p class="note" id="lmsg" role="status"></p><button class="big" id="start">ابدأ التحدي</button><button class="plain" id="cancel">الخروج من الغرفة</button></div></div>
   </section>
  </div>
 </main>

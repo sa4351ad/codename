@@ -520,12 +520,12 @@ setInterval(()=>send({t:'ping'}),20000);
 if(/^#\d{4}$/.test(location.hash)){mode='net';$('code').value=location.hash.slice(1);note('وصلتك دعوة! اكتب اسمك ثم اضغط انضم.');history.replaceState(null,'',location.pathname)}
 
 /* menu */
-$('levels').replaceChildren(...LEVELS.map(([n,c,k],i)=>{const b=el('button','',n);b.dataset.v=i;b.append(el('small','',`${c} ألوان × ${k}`));return b}));
+$('levels').replaceChildren(...LEVELS.map(([n,c,k],i)=>{const b=el('button','',n);b.dataset.v=i;b.append(el('small','',`${c} ألوان × ${k}`));const d=el('i','dots');for(let j=0;j<c;j++)d.append(Object.assign(el('b'),{style:'background:'+COL[j][1]}));b.append(d);return b}));
 $('bots').replaceChildren(...BOTS.map(([n,d],i)=>{const b=el('button');b.dataset.v=i;b.innerHTML=face(i);b.append(el('span','',n),el('small','',d));return b}));
 $('tgs').replaceChildren(...TARGETS.map(n=>{const b=el('button','',n);b.dataset.v=n;b.setAttribute('aria-label','الفوز بـ'+wins(n));return b}));
 function menu(){
   for(const [id,v] of [['modes',mode],['levels',lv],['tgs',tg],['bots',bot]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));
-  const n=mode==='net',r=!!S?.room;$('esc').checked=esc;$('pw').checked=pw;$('opts').hidden=$('go').hidden=n;$('botbox').hidden=mode!=='bot';{const b=$('bots').lastChild;b.replaceChildren();b.innerHTML=face(GROW,64);const t=el('div');t.append(el('span','','تنّون'),el('small','','يبدأ بيضة ويكبر كلما قويت. قوته الآن '+power()+' من 10'));b.append(t);$('egg').hidden=bot!==GROW||foe===SLOW}$('go').textContent=mode==='bot'?'تحدَّ '+BOTS[bot][0]:'ابدأ التحدي';$('modebox').hidden=r;$('net').hidden=!n||r;$('lob').hidden=!r;$('n2w').hidden=mode!=='local';
+  const n=mode==='net',r=!!S?.room;document.querySelector('.panel').dataset.m=r?'room':mode;$('esc').checked=esc;$('pw').checked=pw;$('opts').hidden=$('go').hidden=n;$('botbox').hidden=mode!=='bot';{const b=$('bots').lastChild;b.replaceChildren();b.innerHTML=face(GROW,64);const t=el('div');t.append(el('span','','تنّون'),el('small','','يبدأ بيضة ويكبر كلما قويت. قوته الآن '+power()+' من 10'));b.append(t);$('egg').hidden=bot!==GROW||foe===SLOW}$('go').textContent=mode==='bot'?'تحدَّ '+BOTS[bot][0]:'ابدأ التحدي';$('modebox').hidden=r;$('net').hidden=!n||r;$('lob').hidden=!r;$('n2w').hidden=mode!=='local';
   $('n1w').hidden=!!me||r;$('names').hidden=r||(!!me&&mode!=='local');$('l1').textContent=mode==='local'?'اللاعب الأول':'اسمك';$('names').style.gridTemplateColumns=mode==='local'&&!me?'':'1fr';
 }
 const pick=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(b){f(b.dataset.v);menu()}};
