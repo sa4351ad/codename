@@ -59,7 +59,8 @@ button:disabled{opacity:.55;cursor:default}
 dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max-height:min(88dvh,760px);color:var(--text);background:var(--card)}dialog::backdrop{background:rgba(6,56,74,.72)}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.dh h2{font-size:32px}dialog h3{margin:18px 0 6px;font-size:19px}
 #in form,#my{display:grid;gap:12px}#my h3{margin:8px 0 -4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#nums div{background:var(--ink);color:#fff;border-radius:14px;padding:8px}#nums b{display:block;font:400 34px/1.1 Lalezar,sans-serif}
+#vis{display:grid;gap:10px}#vbars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;direction:ltr;text-align:center}#vbars i{font-style:normal;display:grid;justify-items:center}#vbars b{width:100%;background:var(--sea);border-radius:5px 5px 0 0}#vbars small{font-size:12px;line-height:1.4}
+#nums,.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#nums div,.nums div{background:var(--ink);color:#fff;border-radius:14px;padding:8px}#nums b,.nums b{display:block;font:400 34px/1.1 Lalezar,sans-serif}
 #hist li{display:block}#hist .won{background:var(--won)}#hist span{font-weight:500}#hist small{display:block}
 #fun{background:var(--sun);color:#06384a;flex:none}.pair{display:flex;gap:8px;flex:none}#mute{padding:6px 11px;display:grid;place-items:center}#mute[aria-pressed=false] .off{display:none}
 .tops{display:flex;justify-content:space-between;gap:10px}
@@ -191,6 +192,7 @@ dialog{border:0;border-radius:26px;padding:20px;width:min(100% - 24px,460px);max
   <div class="two"><button class="big" id="login" type="submit">دخول</button><button class="big alt" id="reg" type="button">حساب جديد</button></div>
   <p class="note" id="ist" role="status">لا تستخدم رقم بطاقتك البنكية أو جوالك. لا يمكن استعادة الرقم إن نسيته.</p></form></div>
  <div id="my" hidden><strong id="mn"></strong><p class="note" id="mst" role="status"></p><div id="nums"></div>
+  <section id="vis" hidden><h3>زوار اللعبة</h3><div id="vnums" class="nums"></div><div id="vbars" role="img"></div><p class="note" id="vmsg" role="status"></p></section>
   <div id="glink" hidden><span class="note">اربط حساب Google لتدخل دون رقم سري:</span><div class="gb"></div></div><p class="note" id="gok" hidden>حسابك مرتبط بـ Google.</p>
   <h3>أسرع وقت لك</h3><ul id="best" class="list"></ul><h3>المتصدرون عن بُعد</h3><ol id="top" class="list"></ol><h3>سجل التحديات</h3><ul id="hist" class="list"></ul>
   <button class="big alt" id="out">تسجيل الخروج</button><button class="plain" id="del">حذف الحساب</button>

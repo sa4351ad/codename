@@ -14,7 +14,7 @@ services:
         - public/core.js
     envVars:
       - key: ORIGINS
-        value: https://ring-challenge.onrender.com
+        value: https://ring-challenge.onrender.com,https://tahadi-alhalaqat.onrender.com
       - key: DATABASE_URL
         fromDatabase:
           name: sana-db

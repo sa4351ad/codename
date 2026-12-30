@@ -126,4 +126,7 @@ document.querySelectorAll('#how canvas').forEach(c=>{const t=new Toy(c,parse(c.d
 const look=new Toy($('look'),parse('0123.45670.1357.2464.'),5);look.p=[[0,0,3,1],[5,5,2],[4,4,4,4,4],[7,1,6,2]];
 $('shapes').replaceChildren(...Object.entries(SHAPES).map(([v,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',v==='donut');b.onclick=()=>{look.kind=v;look.draw();document.querySelectorAll('#shapes button').forEach(x=>x.setAttribute('aria-pressed',x===b))};return b}));look.kind='donut';
 $('share').onclick=async()=>{const url=location.href.split('#')[0];try{if(navigator.share)await navigator.share({title:'تحدي الحلقات',text:'تقدر تسبقني؟',url});else{await navigator.clipboard.writeText(url);$('share').textContent='نُسخ الرابط'}}catch{}};
+/* counts visits as daily totals only */
+if(!navigator.webdriver||window.__count){const A=location.hostname==='127.0.0.1'?'http://127.0.0.1:8787':'https://ring-challenge-api-2tob.onrender.com',t=new Date(Date.now()+108e5).toISOString().slice(0,10);let w='';try{w=localStorage.getItem('seen')||''}catch{}
+ fetch(A+'/api/hit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({k:'site',d:w!==t,m:w.slice(0,7)!==t.slice(0,7)})}).then(r=>{if(r.ok)try{localStorage.setItem('seen',t)}catch{}}).catch(()=>{})}
 }</script></body></html>

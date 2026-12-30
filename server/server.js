@@ -1,7 +1,7 @@
 const http=require('http'),crypto=require('crypto'),{WebSocketServer}=require('ws'),db=require('./db');
 const {deal,solved,legal,LEVELS,BOTS,TARGETS,MAXP,CUPMAX,CARDS,drawCard,progress}=require('../public/core.js');
 const PORT=process.env.PORT||8787,ORIGINS=(process.env.ORIGINS||'https://ring-challenge.onrender.com').split(',');
-const GOOGLE=process.env.GOOGLE_CLIENT_ID||'',verify=require('./google');
+const GOOGLE=process.env.GOOGLE_CLIENT_ID||'',OWNER=db.key(process.env.OWNER_NAME||''),isOwner=u=>!!OWNER&&!!u&&db.key(u.name)===OWNER,verify=require('./google');
 const COUNT=2400,NEXT=+process.env.NEXT_MS||3400,GRACE=+process.env.GRACE_MS||120000;
 const clean=n=>typeof n==='string'?n.normalize('NFKC').replace(/[\p{C}<>]/gu,'').replace(/\s+/g,' ').trim().slice(0,14):'';
 const digits=s=>typeof s==='string'?s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)):'';
@@ -43,10 +43,15 @@ async function api(q,path,body){
   if(path==='daily'){
     const day=today(),[p,b,u]=await Promise.all([db.day(day,()=>makeDay(day)),db.dayTop(day),db.who(token)]),m=u&&await db.dayMine(day,u.id);
     return[200,{day,level:p.level,...b,me:m&&{ms:m.ms,moves:m.moves,rank:m.ms===null?null:m.rank,open:m.ms===null},streak:u?await db.streak(day,u.id):0}]}
+  if(path==='hit'){ // the owner's own visits are left out
+    if(!['game','site','bot','local','net','day'].includes(body.k))return[400,{}];if(over('h'+ip,300,Q))return[429,{}];
+    const u=token&&OWNER?await db.who(token):null;if(isOwner(u))return[200,{}];
+    await db.hit(today(),body.k,body.d===true,body.m===true);return[200,{}]}
   if(path==='top')return[200,{top:await db.top()}];
   const u=await db.who(token);if(!u)return[401,{e:'سجّل الدخول من جديد.'}];
-  if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,...await db.me(u.id)}];
+  if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,owner:isOwner(u),...await db.me(u.id)}];
   if(path==='prizes')return[200,await db.prizes(u.id)];
+  if(path==='stats')return isOwner(u)?[200,await db.stats(today())]:[404,{e:'غير موجود'}];
   if(path==='logout'){await db.logout(token);return[200,{}]}
   if(path==='delete'){if(over('d'+u.id,6,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];return await db.remove(u,digits(body.pin),clean(body.pin))?[200,{}]:[401,{e:'لم يتطابق ما كتبته.'}]}
   if(path==='daystart'){const day=today(),p=await db.day(day,()=>makeDay(day)),m=await db.dayStart(day,u.id);return[200,{day,level:p.level,st:p.st,el:m.el,done:m.ms!==null}]}
@@ -71,7 +76,7 @@ const srv=http.createServer((q,s)=>{
   const send=(c,d)=>{if(!s.headersSent){s.writeHead(c,h);s.end(d===undefined?'':JSON.stringify(d))}};
   if(q.method==='OPTIONS')return send(204);
   const m=/^\/api\/([a-z]+)$/.exec(q.url.split('?')[0]);if(!m)return send(q.url==='/'?200:404,{name:'ring-challenge'});
-  const reads=['health','me','top','daily','prizes'].includes(m[1]);if(q.method!==(reads?'GET':'POST'))return send(405,{});
+  const reads=['health','me','top','daily','prizes','stats'].includes(m[1]);if(q.method!==(reads?'GET':'POST'))return send(405,{});
   let b='';q.setEncoding('utf8');q.on('data',d=>{b+=d;if(b.length>20000)q.destroy()});
   q.on('end',async()=>{let body={};try{if(b)body=JSON.parse(b);if(!body||typeof body!=='object')throw 0}catch{return send(400,{e:'طلب غير صالح.'})}
     try{send(...await api(q,m[1],body))}catch(e){console.error(m[1],e.code||e.message);send(500,{e:'حدث خطأ في الخادم. حاول مرة أخرى.'})}});

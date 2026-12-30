@@ -19,6 +19,7 @@ async function init(){
     ALTER TABLE rings.users ADD COLUMN IF NOT EXISTS google text UNIQUE;
     CREATE TABLE IF NOT EXISTS rings.days(day date PRIMARY KEY,level int NOT NULL,st text NOT NULL);
     CREATE TABLE IF NOT EXISTS rings.daily(day date NOT NULL REFERENCES rings.days,user_id bigint NOT NULL REFERENCES rings.users ON DELETE CASCADE,started_at timestamptz NOT NULL DEFAULT now(),ms int,moves int,PRIMARY KEY(day,user_id));
+    CREATE TABLE IF NOT EXISTS rings.stats(day date NOT NULL,k text NOT NULL,n int NOT NULL DEFAULT 0,d int NOT NULL DEFAULT 0,m int NOT NULL DEFAULT 0,PRIMARY KEY(day,k));
     CREATE INDEX IF NOT EXISTS daily_rank ON rings.daily(day,ms);`);
   return ready=true;
 }
@@ -27,7 +28,7 @@ async function hash(pin){const s=crypto.randomBytes(16);return s.toString('hex')
 async function same(pin,h){const [s,k]=h.split(':');return crypto.timingSafeEqual(await scrypt(pin,Buffer.from(s,'hex'),32),Buffer.from(k,'hex'))}
 async function session(id){const t=crypto.randomBytes(32).toString('base64url');await pool.query('INSERT INTO rings.sessions(token,user_id) VALUES($1,$2)',[sha(t),id]);await pool.query('DELETE FROM rings.sessions WHERE user_id=$1 AND token NOT IN(SELECT token FROM rings.sessions WHERE user_id=$1 ORDER BY at DESC LIMIT 8)',[id]);return t}
 module.exports={
-  init,on:()=>!!pool,
+  init,key,on:()=>!!pool,
   async register(name,pin,google=null){const r=await pool.query('INSERT INTO rings.users(name,name_key,pin,google) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id,name',[name,key(name),pin===null?null:await hash(pin),google]);return r.rows[0]?this.enter(r.rows[0]):null},
   async enter(u){return{name:u.name,token:await session(u.id)}},
   async byGoogle(sub){return(await pool.query('SELECT id,name FROM rings.users WHERE google=$1',[sub])).rows[0]||null},
@@ -66,6 +67,12 @@ module.exports={
     (SELECT count(*)::int FROM mine JOIN rings.players q ON q.match_id=mine.id AND q.pos=1 WHERE mine.won AND mode='bot' AND q.name=$2) monster,
     (SELECT count(*)::int FROM mine,jsonb_array_elements(rounds) r WHERE (r->>'p')::int=pos AND (r->>'l')::int=$3) legend,
     (SELECT count(*)::int FROM d) days,COALESCE((SELECT max(n)::int FROM(SELECT count(*) n FROM d GROUP BY grp) x),0) streak`,[id,BOTS[5][0],LEVELS.length-1])).rows[0]},
+  // visitor counter: totals per day only (n: all, d: first today on that device, m: first this month), nothing about who came
+  hit:(day,k,d,m)=>pool.query('INSERT INTO rings.stats VALUES($1,$2,1,$3,$4) ON CONFLICT(day,k) DO UPDATE SET n=rings.stats.n+1,d=rings.stats.d+$3,m=rings.stats.m+$4',[day,k,d?1:0,m?1:0]),
+  async stats(day){const [a,b]=await Promise.all([
+    pool.query("SELECT k,sum(n)::int n,sum(d)::int d,sum(m)::int m,COALESCE(sum(d) FILTER(WHERE day=$1),0)::int td,COALESCE(sum(n) FILTER(WHERE day=$1),0)::int tn FROM rings.stats WHERE day>=date_trunc('month',$1::date) AND day<=$1 GROUP BY k",[day]),
+    pool.query("SELECT to_char(g,'YYYY-MM-DD') AS day,COALESCE(s.d,0) AS d,COALESCE(s.n,0) AS n FROM generate_series($1::date-13,$1::date,interval '1 day') g LEFT JOIN rings.stats s ON s.day=g::date AND s.k='game' ORDER BY g",[day])]);
+    return{month:Object.fromEntries(a.rows.map(({k,...r})=>[k,r])),days:b.rows}},
   // only online matches between at least two signed-in players count
   async top(){return(await pool.query("SELECT u.name,count(*) FILTER(WHERE p.won)::int w,count(*)::int n FROM rings.players p JOIN rings.users u ON u.id=p.user_id JOIN rings.matches m ON m.id=p.match_id WHERE m.mode IN('net','team','cup') AND (SELECT count(*) FROM rings.players q WHERE q.match_id=m.id AND q.user_id IS NOT NULL)>1 GROUP BY u.id,u.name HAVING count(*) FILTER(WHERE p.won)>0 ORDER BY w DESC,n LIMIT 20")).rows}
 };

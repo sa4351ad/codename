@@ -315,6 +315,7 @@ function plan(p,k,w=40){return new Promise(ok=>{try{if(!wk){wk=new Worker(URL.cr
 
 /* a match on screen: board A is always mine, the others follow */
 function openMatch(names,m,l,target){
+  hit(m);
   bd.slice(1).forEach(b=>b.end());$('ops').replaceChildren();
   G={m,l,lv:l,tg:target,w:names.map(()=>0),names,run:false,r:0,log:[]};
   bd=[A,...names.slice(1).map((n,i)=>{const d=el('div','side');d.id='P'+i;$('ops').append(d);return new Board(d,0)})];
@@ -399,6 +400,16 @@ let me=null,tok=store.get('tok','');
 async function api(path,body){
   let r;try{r=await fetch(API+'/api/'+path,{method:body?'POST':'GET',headers:{...(body?{'content-type':'application/json'}:{}),...(tok?{authorization:'Bearer '+tok}:{})},body:body&&JSON.stringify(body),signal:AbortSignal.timeout?.(100000)})}catch{throw Error('تعذّر الوصول إلى الخادم. تأكد من الإنترنت وحاول مرة أخرى.')}
   const d=await r.json().catch(()=>({}));if(r.status===401&&tok&&path!=='delete'&&path!=='login'&&path!=='google'){signedOut()}if(!r.ok)throw Error(d.e||'الخادم مشغول. حاول بعد قليل.');return d}
+/* visitor counter: says only that a page opened or a game began, and whether it is this device's first today or this month */
+const hit=k=>{if(navigator.webdriver&&!window.__count)return;const t=new Date(Date.now()+108e5).toISOString().slice(0,10),was=store.get('seen',''),v=k==='game';api('hit',{k,d:v&&was!==t,m:v&&was.slice(0,7)!==t.slice(0,7)}).then(()=>{if(v)store.set('seen',t)}).catch(()=>{})};
+async function visits(){
+  let r;try{r=await api('stats')}catch(e){$('vmsg').textContent=e.message;return}
+  const M=r.month,g=M.game||{},s=M.site||{},f=x=>(x||0).toLocaleString('en'),plays=['bot','local','net','day'].reduce((a,k)=>a+(M[k]?.n||0),0),top=Math.max(1,...r.days.map(x=>x.d));
+  $('vnums').replaceChildren(...[[f(g.td),'زوار اليوم'],[f(g.m),'زوار هذا الشهر'],[f(g.n),'مشاهدات الشهر']].map(([a,b])=>{const e=el('div');e.append(el('b','',a),el('span','',b));return e}));
+  $('vbars').replaceChildren(...r.days.map(x=>{const e=el('i'),b=el('b');b.style.height=Math.max(3,x.d/top*70)+'px';e.append(el('small','',x.d||''),b,el('small','',+x.day.slice(8)));return e}));
+  $('vbars').setAttribute('aria-label','زوار آخر 14 يوماً: '+r.days.map(x=>x.d).join('، '));
+  $('vmsg').textContent=`هذا الشهر: ${f(plays)} بداية لعب (تدريب ${f(M.bot?.n)}، جهاز واحد ${f(M.local?.n)}، غرف ${f(M.net?.n)}، تحدي اليوم ${f(M.day?.n)})، و${f(s.m)} زائر لموقع التعريف. زياراتك وأنت مسجّل الدخول لا تُحسب.`;
+}
 /* the free server sleeps when idle; say so instead of looking frozen */
 function slow(show){const t=setTimeout(()=>show('الخادم المجاني يستيقظ الآن، قد يستغرق ذلك دقيقة…'),3500);return()=>clearTimeout(t)}
 function signedOut(){tok='';me=null;store.set('tok','');acct()}
@@ -412,6 +423,7 @@ async function stats(){
   try{
     const [d,t]=await Promise.all([api('me'),api('top')]);me={name:d.name};acct();st.textContent='';$('glink').hidden=d.google||!GID;$('gok').hidden=!d.google;$('delmsg').textContent='يُحذف حسابك وسجلك نهائياً. '+(d.pin?'اكتب رقمك السري للتأكيد.':'اكتب اسمك في اللعبة للتأكيد.');$('delpin').type=d.pin?'password':'text';$('delpin').inputMode=d.pin?'numeric':'text';$('delpin').maxLength=d.pin?8:14;$('mn').textContent=d.name;
     const n=d.modes.reduce((a,x)=>a+x.n,0),w=d.modes.reduce((a,x)=>a+x.w,0);
+    $('vis').hidden=!d.owner;if(d.owner)visits();
     $('nums').replaceChildren(...[[n,'تحدٍّ'],[w,'فوز'],[n?Math.round(w/n*100)+'%':'0%','نسبة الفوز']].map(([a,b])=>{const e=el('div');e.append(el('b','',a),el('span','',b));return e}));
     $('best').replaceChildren(...(d.best.length?d.best.map(b=>{const l=el('li');l.append(el('span','',LEVELS[b.l]?.[0]||''),el('b','',clockOf(b.ms)));return l}):[el('li','none','فز بجولة ليظهر أسرع وقت لك هنا.')]));
     $('hist').replaceChildren(...(d.history.length?d.history.map(h=>{const mine=h.players.find(p=>p.me),l=el('li',mine?.won?'won':'');const a=el('div');a.append(el('strong','',mine?.won?'فوز':'خسارة'),el('span','',' '+h.players.map(p=>p.name+': '+p.wins).join('، ')));l.append(a,el('small','',MODE[h.mode]+'، '+(LEVELS[h.level]?.[0]||'')+'، '+new Date(h.at).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})));return l}):[el('li','none','لا توجد تحديات بعد. العب أول تحدٍّ وسيظهر هنا.')]));
@@ -575,6 +587,6 @@ $('fun').onclick=()=>{mark();$('deco').showModal()};$('decox').onclick=()=>$('de
 /* the menu picture plays itself */
 let dt,dn=0;async function demoGo(){clearTimeout(dt);const id=++dn,[,c,k]=LEVELS[lv],p=deal(newSeed(),c,k);demo.load(p,k);if(calm)return;const m=await plan(p,k,30);let i=0;(function f(){if(G||id!==dn)return;dt=setTimeout(()=>{if(G||id!==dn)return;if(i<m.length){demo.move(...m[i++],1);f()}else dt=setTimeout(demoGo,2500)},i?650:900)})()}
 let sec=-1;function frame(now){(G?bd:[demo]).forEach(b=>{if(b.dirty)b.draw(now)});if(G?.run){const s=Math.floor(secs()/1000);if(s!==sec){sec=s;$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}}requestAnimationFrame(frame)}
-acct();sndUi();demoGo();requestAnimationFrame(frame);document.fonts?.ready.then(()=>[...bd,demo].forEach(b=>b.dirty=true));
+acct();hit('game');sndUi();demoGo();requestAnimationFrame(frame);document.fonts?.ready.then(()=>[...bd,demo].forEach(b=>b.dirty=true));
 if(tok)api('me').then(d=>{me={name:d.name};acct()}).catch(()=>{});
 })();
