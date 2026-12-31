@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import type { RoomView } from '../core/protocol';
+
+export const store = {
+  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* وضع خاص */ } },
+  del(k: string) { try { localStorage.removeItem(k); } catch { /* */ } },
+};
+let socket: Socket | null = null;
+export const sock = () => (socket ??= io());
+export function call(event: string, data: unknown): Promise<{ ok: boolean; error?: string; [k: string]: unknown }> {
+  return new Promise((res) => sock().timeout(6000).emit(event, data, (err: unknown, r: never) => res(err ? { ok: false, error: 'لا يوجد اتصال بالخادم' } : r)));
+}
+
+export type View = RoomView & { endsAt: number | null };
+/** hello: رسالة الدخول التي تُعاد تلقائيًا بعد كل انقطاع */
+export function useRoom(hello: { event: string; data: unknown } | null) {
+  const [view, setView] = useState<View | null>(null);
+  const [error, setError] = useState('');
+  const [online, setOnline] = useState(true);
+  const [toast, setToast] = useState('');
+  const key = JSON.stringify(hello);
+  useEffect(() => {
+    if (!hello) return;
+    const s = sock();
+    const enter = async () => { setOnline(true); const r = await call(hello.event, hello.data); setError(r.ok ? '' : r.error ?? ''); };
+    const state = (v: RoomView) => setView({ ...v, endsAt: v.remaining === null || v.paused ? null : performance.now() + v.remaining });
+    const down = () => setOnline(false);
+    const kicked = () => { setView(null); setError('أخرجك المقدم من الغرفة'); };
+    s.on('connect', enter); s.on('state', state); s.on('disconnect', down); s.on('kicked', kicked);
+    if (s.connected) void enter();
+    return () => { s.off('connect', enter); s.off('state', state); s.off('disconnect', down); s.off('kicked', kicked); };
+    // eslint-disable-next-line
+  }, [key]);
+  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const act = useCallback(async (type: string, extra: object = {}) => {
+    const r = await call('act', { type, ...extra });
+    if (!r.ok) { setToast(r.error ?? 'تعذر التنفيذ'); clearTimeout(t.current); t.current = setTimeout(() => setToast(''), 2500); }
+    return r.ok;
+  }, []);
+  return { view, error, online, toast, act };
+}
+
+export function useCountdown(v: View | null) {
+  const [, force] = useState(0);
+  const ends = v?.endsAt ?? null;
+  useEffect(() => { if (ends === null) return; const i = setInterval(() => force((x) => x + 1), 100); return () => clearInterval(i); }, [ends]);
+  if (!v || v.remaining === null) return null;
+  const ms = ends === null ? v.remaining : Math.max(0, ends - performance.now());
+  return { sec: Math.ceil(ms / 1000), ratio: Math.min(1, ms / v.total) };
+}
+export function useWakeLock() {
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    const get = async () => { try { if (document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch { /* غير مدعوم */ } };
+    void get(); document.addEventListener('visibilitychange', get);
+    return () => { document.removeEventListener('visibilitychange', get); void lock?.release().catch(() => {}); };
+  }, []);
+}

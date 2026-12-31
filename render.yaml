@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: huroof-classic
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: huroof-classic
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22

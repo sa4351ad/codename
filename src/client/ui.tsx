@@ -1,0 +1,49 @@
+import type { Team } from '../core/board';
+import { useInk } from './ink';
+import { useCountdown, type View } from './net';
+
+export function Letter({ ch }: { ch: string }) {
+  const ink = useInk();
+  return <svg className="qletter" viewBox="0 0 100 100" role="img" aria-label={`حرف ${ch}`}><text x="50" y="50" dy={`${ink(ch).toFixed(3)}em`}>{ch}</text></svg>;
+}
+export const Mark = ({ t }: { t: Team }) => <i className={`mark t${t}`} aria-hidden />;
+export function Score({ v }: { v: View }) {
+  const side = (t: Team) => (
+    <div className={`side t${t}${v.turn === t && v.phase === 'picking' ? ' turn' : ''}`}>
+      <span className="tname"><Mark t={t} />{v.teamNames[t]}</span>
+      <span className="wins" aria-label={`${v.wins[t]} جولات من ${v.winsNeeded}`}>{Array.from({ length: v.winsNeeded }, (_, i) => <b key={i} className={i < v.wins[t] ? 'on' : ''} />)}</span>
+      <span className="dir">{v.dirs[t] === 'v' ? 'من الأعلى إلى الأسفل' : 'من اليمين إلى اليسار'}</span>
+      <span className="pts">{v.points[t]} نقطة</span>
+    </div>
+  );
+  return <header className="score">{side('A')}{side('B')}</header>;
+}
+export function Timer({ v }: { v: View }) {
+  const c = useCountdown(v); if (!c) return null;
+  return <div className={`timer${c.sec <= 3 ? ' low' : ''}`} role="timer"><span style={{ transform: `scaleX(${c.ratio})` }} /><b>{c.sec}</b></div>;
+}
+export const who = (v: View) => v.players.find((p) => p.id === v.buzzedBy)?.name ?? null;
+export function status(v: View): string {
+  const n = v.teamNames;
+  if (v.paused) return v.hostOnline ? 'اللعبة متوقفة مؤقتًا' : 'بانتظار عودة المقدم';
+  switch (v.phase) {
+    case 'lobby': return 'بانتظار بدء المباراة';
+    case 'picking': return `الاختيار لفريق ${n[v.turn]}`;
+    case 'reading': return 'استمعوا إلى السؤال';
+    case 'buzz': return 'الجرس مفتوح';
+    case 'first': return who(v) ? `${who(v)} يجيب لفريق ${n[v.answering!]}` : `الإجابة لفريق ${n[v.answering!]}`;
+    case 'second': return `الفرصة انتقلت إلى فريق ${n[v.answering!]}`;
+    case 'reveal': return 'لم تُعرف الإجابة';
+    case 'roundWon': return `فاز فريق ${n[v.winner!]} بالجولة ${v.round}`;
+    case 'matchEnd': return `فاز فريق ${n[v.winner!]} بالمباراة`;
+  }
+}
+export function Notices({ online, toast }: { online: boolean; toast: string }) {
+  return <>{!online && <div className="offline" role="status">انقطع الاتصال، نعيد المحاولة…</div>}{toast && <div className="toast" role="alert">{toast}</div>}</>;
+}
+export function Summary({ v }: { v: View }) {
+  const top = v.players.slice().sort((a, b) => b.points - a.points || b.correct - a.correct).slice(0, 5);
+  if (!top.length) return null;
+  return <table className="summary"><thead><tr><th>اللاعب</th><th>إجابات</th><th>ضغطات</th><th>نقاط</th></tr></thead>
+    <tbody>{top.map((p) => <tr key={p.id}><td><Mark t={p.team} />{p.name}</td><td>{p.correct}</td><td>{p.buzzes}</td><td>{p.points}</td></tr>)}</tbody></table>;
+}
