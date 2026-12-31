@@ -117,6 +117,7 @@ export function Landing({ onMode }: { onMode: (m: Mode) => void }) {
 
       <footer className="lp-end"><h2>اجمعوا الفريقين، والجرس جاهز</h2><button type="button" className="lp-go" onClick={start}>ابدأ مسابقة</button><Join id="code2" />
         <nav aria-label="صفحات التلفاز"><span>على التلفاز افتح</span>{([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) => <a key={p} href={link(p)} onClick={(e) => { e.preventDefault(); go(link(p)); }}>{n}</a>)}</nav></footer>
+      <address className="lp-credit"><a href={`mailto:me@saadibrahim.sa?subject=${encodeURIComponent('بخصوص حروف كلاسيكية')}`} aria-label="من وحي سعد بن إبراهيم، راسله بالبريد me@saadibrahim.sa"><span>من وحي سعد بن إبراهيم</span><span dir="ltr" lang="en">inspired by Saad Ibrahim</span></a></address>
     </main>
   );
 }
