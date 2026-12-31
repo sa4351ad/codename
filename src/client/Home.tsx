@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_SIZE, MIN_SIZE, TEAMS } from '../core/board';
 import { PRESETS, type Mode, type Settings } from '../core/game';
-import { call, store } from './net';
+import { defaultStyle, recolor, type Style } from '../core/colors';
+import { call, paint, store } from './net';
+import { Swatches } from './ui';
 import { go } from './main';
 
 const MODES: { id: Mode; name: string; line: string }[] = [
@@ -30,9 +32,9 @@ const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
 
 export function Home() {
   const [code, setCode] = useState(''); const [s, setS] = useState<Settings | null>(null);
-  const [names, setNames] = useState({ A: 'الأخضر', B: 'الأحمر', C: 'البنفسجي', D: 'البرتقالي' }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [look, setLook] = useState<Style>(defaultStyle); useEffect(() => paint(look.colors), [look.colors]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const create = async () => {
-    setBusy(true); const r = await call('create', { settings: s, teamNames: names }); setBusy(false);
+    setBusy(true); const r = await call('create', { settings: s, teamNames: look.names, teamColors: look.colors }); setBusy(false);
     if (!r.ok) return setErr(r.error ?? '');
     store.set(`host:${r.code}`, String(r.hostToken)); go(`/host/${r.code}`);
   };
@@ -42,7 +44,8 @@ export function Home() {
       <h1>إعداد {MODES.find((m) => m.id === s.mode)!.name}</h1>
       <fieldset><legend>عدد الفرق</legend><div className="seg">{([2, 3, 4] as const).map((n) => <button key={n} type="button" aria-pressed={s.teams === n} onClick={() => setS({ ...s, teams: n, size: n === 2 ? (s.teams === 2 ? s.size : 5) : s.teams === 2 ? 1 : s.size })}>{n === 2 ? 'فريقان' : `${n} فرق`}</button>)}</div>
         <p className="rule">{s.teams === 2 ? 'كل فريق يصل ضلعين متقابلين من اللوحة.' : `سباق التاج على لوحة ${s.teams === 3 ? 'سداسية' : 'مثمّنة'}: لكل فريق ضلعان متقابلان، بعدد خلايا متساوٍ لكل الفرق، ويفوز من يصل من أحدهما إلى التاج في الوسط.`}</p></fieldset>
-      <div className="names">{TEAMS.slice(0, s.teams).map((t) => <label key={t} className={`t${t}`}>اسم الفريق {ORD[t]}<input maxLength={20} value={names[t]} onChange={(e) => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
+      <div className="names">{TEAMS.slice(0, s.teams).map((t) => <div key={t} className={`t${t}`}><label htmlFor={`n${t}`}>اسم الفريق {ORD[t]}</label><input id={`n${t}`} maxLength={20} value={look.names[t]} onChange={(e) => setLook({ ...look, names: { ...look.names, [t]: e.target.value } })} />
+        <Swatches t={t} colors={look.colors} teams={TEAMS.slice(0, s.teams)} onPick={(c) => setLook(recolor(look, t, c))} /></div>)}</div>
       {FIELDS.map((f) => (f.k === 'size' && BOARDS[s.teams] ? { ...f, ...BOARDS[s.teams]! } : f)).map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
         <button key={l} type="button" aria-pressed={s[f.k] === val} onClick={() => setS({ ...s, [f.k]: val })}>{l}</button>)}</div></fieldset>)}
       {err && <p className="err" role="alert">{err}</p>}

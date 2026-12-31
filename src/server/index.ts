@@ -6,6 +6,7 @@ import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import { MAX_SIZE, MIN_SIZE } from '../core/board';
+import { COLOR_IDS } from '../core/colors';
 import { Game, GameError, type Player } from '../core/game';
 import { QUESTIONS } from '../core/questions';
 
@@ -66,12 +67,15 @@ const settings = z.object({
   firstSec: sec, secondSec: sec, audience: z.enum(['kids', 'adults', 'mixed']), level: z.enum(['easy', 'medium', 'hard', 'mixed']),
   teams: z.union([z.literal(2), z.literal(3), z.literal(4)]), size: z.number().int().min(1).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
 }).refine((s) => (s.teams === 2 ? s.size >= MIN_SIZE : s.size <= 3), 'حجم اللوحة غير صحيح');
-const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name, C: name, D: name }).optional() });
+const color = z.enum(COLOR_IDS);
+const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name, C: name, D: name }).optional(),
+  teamColors: z.object({ A: color, B: color, C: color, D: color }).refine((c) => new Set(Object.values(c)).size === 4, 'لكل فريق لون مختلف').optional() });
 const joinSchema = z.object({ code, name: name.optional(), team: team.optional(), token: z.string().max(64).optional() });
 const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pick'), cell: z.number().int().min(0).max(MAX_SIZE ** 2 - 1) }),
   z.object({ type: z.literal('buzz'), team: team.optional() }),
   z.object({ type: z.literal('team'), team }),
+  z.object({ type: z.literal('color'), team, color }),
   z.object({ type: z.literal('judge'), ok: z.boolean() }),
   z.object({ type: z.literal('react'), e: z.number().int().min(0).max(5) }),
   z.object({ type: z.literal('kick'), id: z.string().max(40) }),
@@ -110,6 +114,7 @@ function act(seat: Seat, a: z.infer<typeof action>) {
   if (a.type === 'leave') return playerId ? removePlayer(room, playerId, 'left') : fail();
   if (role !== 'host') return fail();
   switch (a.type) {
+    case 'color': return g.setColor(a.team, a.color);
     case 'judge': return g.judge(a.ok, now);
     case 'kick': return removePlayer(room, a.id, 'kicked');
     case 'endRound': return g.endRound();
@@ -172,6 +177,7 @@ io.on('connection', (socket) => {
     if (rooms.size >= MAX_ROOMS) throw new GameError('الخادم ممتلئ حاليًا');
     const room: Room = { code: newCode(), hostToken: token(), game: new Game(v.settings, QUESTIONS), tokens: new Map(), touched: Date.now(), autoPaused: false };
     if (v.teamNames) room.game.teamNames = v.teamNames;
+    if (v.teamColors) room.game.teamColors = v.teamColors;
     rooms.set(room.code, room);
     return { code: room.code, hostToken: room.hostToken };
   });

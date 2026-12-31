@@ -69,6 +69,8 @@ fieldset { border: 0; padding: 0; } legend { margin-bottom: .4rem; } .seg { disp
 dialog { margin: auto; width: min(440px, calc(100vw - 2rem)); border: 0; border-radius: 20px; padding: 1.4rem; background: var(--cream); color: var(--ink); } dialog::backdrop { background: #101b45b8; } dialog h2 { font-size: 1.6rem; } dialog p { margin: .4rem 0 1.2rem; } dialog button { font-size: 1.1rem !important; padding: .8rem .6rem !important; }
 .mebar { gap: .6rem; } .mebar span:first-child { margin-inline-end: auto; } .mebar button { background: #0003; padding: .3rem .7rem; font-size: .92rem; }
 .floaters { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; }
+/* ألوان الفرق */
+.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: .3rem; margin-top: .5rem; } .swatches button { padding: 0; aspect-ratio: 1; min-width: 0; border-radius: 50%; border: 2px solid #fff6; } .swatches button[aria-pressed=true] { border: 4px solid #fff; box-shadow: 0 0 0 3px var(--brass); } .swatches .used { opacity: .4; } @media (max-width: 700px) { .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; } .swatches button { width: min(2.5rem, 100%); } }
 /* سباق التاج */
 .crownboard { background: none; } .edge.none { fill: #3a529d; } .crown .body { fill: #172756; stroke: #ffc53d; stroke-width: 6; } .crown path { fill: #ffc53d; } .crown.win .body { fill: var(--t); } .crown:not(.win) path { animation: glow 1.6s ease-in-out infinite alternate; } @keyframes glow { to { fill: #fff3c4; } }
 .cell.prey .body { stroke: #fff; stroke-width: 6; stroke-dasharray: 12 7; } .arrow { width: 1.35em; height: 1.35em; vertical-align: -.35em; margin-inline-end: .35em; }

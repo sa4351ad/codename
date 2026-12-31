@@ -4,7 +4,7 @@ import { Board } from './Board';
 import { store, useRoom, useWakeLock } from './net';
 import { go } from './main';
 import { Party } from './Party';
-import { Confirm, Letter, Missed, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
+import { Confirm, Letter, Missed, Swatches, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
 
 const SCREENS = [['screen', 'الشاشة الكاملة', 'لوحة وسؤال ونتيجة'], ['board', 'شاشة العرض للوحة فقط', 'اللوحة وحدها بملء الشاشة'], ['questions', 'شاشة الأسئلة فقط', 'السؤال والمؤقت بخط كبير']] as const;
 export function useQr(url: string) { const [q, set] = useState(''); useEffect(() => { void QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#1d2b5c', light: '#ffffff' } }).then(set); }, [url]); return q; }
@@ -41,6 +41,7 @@ export function Host({ code }: { code: string }) {
         <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small></div></div>
       {screens}
       <div className="teams">{v.teams.map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>
+        <Swatches t={t} colors={v.teamColors} teams={v.teams} onPick={(c) => act('color', { team: t, color: c })} />
         <ul>{v.players.filter((p) => p.team === t).map((p) => <li key={p.id} className={p.online ? '' : 'off'}>{p.name}<button className="link" aria-label={`إخراج ${p.name}`} onClick={() => act('kick', { id: p.id })}>إخراج</button></li>)}
           {!v.players.some((p) => p.team === t) && <li className="empty">{school ? 'يكفي زر الفريق عندك، والانضمام اختياري' : 'لم ينضم أحد بعد'}</li>}</ul></section>)}</div>
       {v.teams.length > 2 && <p className="rule">سباق التاج: لكل فريق ضلعان متقابلان بلونه، ويفوز من يصل من أحدهما إلى التاج في الوسط. من انسدّ طريقه يحق له خطف خلية خصم.</p>}

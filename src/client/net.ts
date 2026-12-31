@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { TEAMS, type Team } from '../core/board';
+import { COLORS, type Color } from '../core/colors';
 import type { RoomView } from '../core/protocol';
+
+export function paint(c: Record<Team, Color>) { TEAMS.forEach((t) => document.documentElement.style.setProperty(`--${t}`, COLORS[c[t]].hex)); }
 
 export const store = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -25,7 +29,7 @@ export function useRoom(hello: { event: string; data: unknown } | null) {
     if (!hello) return;
     const s = sock();
     const enter = async () => { setOnline(true); const r = await call(hello.event, hello.data); setError(r.ok ? '' : r.error ?? ''); };
-    const state = (v: RoomView) => setView({ ...v, endsAt: v.remaining === null || v.paused ? null : performance.now() + v.remaining });
+    const state = (v: RoomView) => { paint(v.teamColors); setView({ ...v, endsAt: v.remaining === null || v.paused ? null : performance.now() + v.remaining }); };
     const down = () => setOnline(false);
     const kicked = () => { setView(null); setError('أخرجك المقدم من الغرفة'); };
     const closed = () => { setView(null); setError('أغلق المقدم الغرفة. شكرًا للعبكم!'); };

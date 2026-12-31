@@ -1,4 +1,5 @@
 import { TEAMS, axesOf, canReach, decisiveFor, makeBoard, winningPath, type BoardDef, type Dir, type Owner, type Team } from './board';
+import { defaultStyle, recolor, type Color } from './colors';
 import { LETTERS } from './letters';
 import type { Audience, Question } from './questions';
 
@@ -46,7 +47,8 @@ export class Game {
   paused: { remaining: number | null } | null = null;
   private used = new Set<string>();
   private fxn = 0;
-  teamNames: Record<Team, string> = { A: 'الأخضر', B: 'الأحمر', C: 'البنفسجي', D: 'البرتقالي' };
+  teamNames: Record<Team, string> = defaultStyle().names;
+  teamColors: Record<Team, Color> = defaultStyle().colors;
   private undoStack: { s: State; stats: Pick<Player, 'id' | 'points' | 'correct' | 'buzzes'>[] }[] = [];
 
   constructor(public settings: Settings, private bank: Question[], private rnd: () => number = Math.random) {
@@ -63,6 +65,10 @@ export class Game {
     const x = a.slice();
     for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [x[i], x[j]] = [x[j]!, x[i]!]; }
     return x;
+  }
+  setColor(team: Team, color: Color) {
+    need(!this.active, 'غيّر الألوان قبل بدء المباراة');
+    const s = recolor({ colors: this.teamColors, names: this.teamNames }, team, color); this.teamColors = s.colors; this.teamNames = s.names;
   }
   get teams(): Team[] { return TEAMS.slice(0, this.settings.teams); }
   private get inSpot() { return this.s.phase === 'spot' || this.s.phase === 'spotEnd'; }
@@ -296,7 +302,7 @@ export class Game {
     return {
       teams: this.teams, board: this.boardSpec, out: s.out, blocked: this.blocked,
       phase: s.phase, round: s.round, dirs: s.dirs, wins: s.wins, points: s.points, turn: s.turn, winsNeeded: this.winsNeeded,
-      settings: this.settings, teamNames: this.teamNames, players: this.players, paused: !!this.paused,
+      settings: this.settings, teamNames: this.teamNames, teamColors: this.teamColors, players: this.players, paused: !!this.paused,
       answering: s.answering, buzzedBy: s.buzzedBy, path: s.path, winner: s.winner, last: s.last, fx: s.fx, missed: s.phase === 'spotEnd' ? s.missed : [],
       cells: s.cells.map((c, i) => ({ letter: c.hidden ? null : c.letter, num: c.num, owner: c.owner, dead: !!c.dead, golden: c.golden && (c.owner !== null || (live && i === s.cur)) })),
       cur: s.cur,

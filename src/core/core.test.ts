@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_SIZE, MIN_SIZE, axesOf, makeBoard, winningPath, type Owner } from './board';
+import { defaultStyle, recolor } from './colors';
 import { Game, GRACE, PRESETS, type Settings } from './game';
 import { LETTERS, firstLetter } from './letters';
 import { QUESTIONS } from './questions';
@@ -64,6 +65,11 @@ describe('سباق التاج', () => {
       expect(g.s.winner).not.toBeNull(); expect(g.s.path!.at(-1)).toBe(g.board.crown); g.startSpot(0); expect(g.board.cells.length).toBe(16);
     }
   });
+});
+
+it('الألوان: تبادل عند التكرار، والاسم الافتراضي يتبع اللون، والاسم المخصص يبقى', () => {
+  let s = recolor(defaultStyle(), 'A', 'red'); expect([s.colors.A, s.colors.B, s.names.A, s.names.B]).toEqual(['red', 'green', 'الأحمر', 'الأخضر']);
+  s = recolor({ ...s, names: { ...s.names, A: 'الصقور' } }, 'A', 'teal'); expect([s.names.A, s.colors.A]).toEqual(['الصقور', 'teal']); expect(new Set(Object.values(s.colors)).size).toBe(4);
 });
 
 describe('سير اللعب', () => {

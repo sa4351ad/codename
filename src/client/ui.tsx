@@ -1,11 +1,17 @@
 import { Fragment, useEffect, useRef } from 'react';
 import type { Team } from '../core/board';
+import { COLOR_IDS, COLORS, type Color } from '../core/colors';
 import { useInk } from './ink';
 import { useCountdown, type View } from './net';
 
 export function Letter({ ch }: { ch: string }) {
   const ink = useInk();
   return <svg className="qletter" viewBox="0 0 100 100" role="img" aria-label={`حرف ${ch}`}><text x="50" y="50" dy={`${ink(ch).toFixed(3)}em`}>{ch}</text></svg>;
+}
+/** ألوان الفريق. اختيار لون مستخدم يبادله مع صاحبه */
+export function Swatches({ t, colors, teams, onPick }: { t: Team; colors: Record<Team, Color>; teams: Team[]; onPick: (c: Color) => void }) {
+  return <div className="swatches" role="group" aria-label="لون الفريق">{COLOR_IDS.map((c) => { const used = teams.some((x) => x !== t && colors[x] === c);
+    return <button key={c} type="button" style={{ background: COLORS[c].hex }} className={used ? 'used' : ''} aria-pressed={colors[t] === c} aria-label={COLORS[c].name + (used ? '، مستخدم وسيتبادل الفريقان لونيهما' : '')} title={COLORS[c].name} onClick={() => onPick(c)} />; })}</div>;
 }
 export const Mark = ({ t }: { t: Team }) => <i className={`mark t${t}`} aria-hidden />;
 const DIR_TEXT = { v: 'من الأعلى إلى الأسفل', h: 'من اليمين إلى اليسار', d1: 'أعلى اليمين وأسفل اليسار', d2: 'أعلى اليسار وأسفل اليمين' };
