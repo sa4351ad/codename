@@ -72,6 +72,16 @@ it('الألوان: تبادل عند التكرار، والاسم الافتر
   s = recolor({ ...s, names: { ...s.names, A: 'الصقور' } }, 'A', 'teal'); expect([s.names.A, s.colors.A]).toEqual(['الصقور', 'teal']); expect(new Set(Object.values(s.colors)).size).toBe(4);
 });
 
+it('حق اختيار الحرف التالي', () => {
+  const P = (id: string, team: 'A' | 'B') => ({ id, name: id, team, online: true, points: 0, correct: 0, buzzes: 0 });
+  const go = (picker: 'answerer' | 'team' | 'host') => { const g = make({ picker }); g.players = [P('a1', 'A'), P('a2', 'A'), P('b1', 'B')]; g.start(0); g.buzz('A', 'a1', 0); g.judge(true, 0); return g; };
+  const free = (g: Game) => g.s.cells.findIndex((c) => !c.owner);
+  let g = go('answerer'); expect(() => g.pick(free(g), 0, 'A', 'a2')).toThrow(); expect(() => g.pick(free(g), 0, 'B', 'b1')).toThrow(); g.pick(free(g), 0, 'A', 'a1'); expect(g.s.phase).toBe('buzz');
+  g = go('answerer'); g.players[0]!.online = false; g.pick(free(g), 0, 'A', 'a2'); expect(g.s.phase).toBe('buzz');
+  g = go('team'); g.pick(free(g), 0, 'A', 'a2'); expect(g.s.phase).toBe('buzz');
+  g = go('host'); expect(() => g.pick(free(g), 0, 'A', 'a1')).toThrow(); g.pick(free(g), 0); expect(g.s.phase).toBe('buzz');
+});
+
 describe('سير اللعب', () => {
   it('الخطأ ينقل الفرصة ثم يكشف الإجابة ويبقى الدور', () => {
     const g = make(); g.start(0); const turn = g.s.turn, cur = g.s.cur;

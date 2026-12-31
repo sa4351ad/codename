@@ -46,7 +46,8 @@ export function status(v: View): string {
   if (v.paused) return v.hostOnline ? 'اللعبة متوقفة مؤقتًا' : 'بانتظار عودة المقدم';
   switch (v.phase) {
     case 'lobby': return 'بانتظار بدء المباراة';
-    case 'picking': return v.blocked.includes(v.turn) ? `الاختيار لفريق ${n[v.turn]}، وله أن يخطف خلية خصم` : `الاختيار لفريق ${n[v.turn]}`;
+    case 'picking': { const p = v.players.find((x) => x.id === v.picker); if (p && !v.blocked.includes(v.turn)) return `الاختيار عند ${p.name}، فريق ${n[v.turn]}`; }
+      return v.blocked.includes(v.turn) ? `الاختيار لفريق ${n[v.turn]}، وله أن يخطف خلية خصم` : `الاختيار لفريق ${n[v.turn]}`;
     case 'reading': return 'استمعوا إلى السؤال';
     case 'buzz': return v.out.length ? `الجرس مفتوح لفريق ${v.teams.filter((t) => !v.out.includes(t)).map((t) => n[t]).join(' أو ')}` : 'الجرس مفتوح';
     case 'first': return who(v) ? `الجواب عند ${who(v)}، فريق ${n[v.answering!]}` : `الإجابة لفريق ${n[v.answering!]}`;

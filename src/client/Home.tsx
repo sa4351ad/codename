@@ -26,6 +26,7 @@ const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
   { k: 'level', label: 'الصعوبة', opts: [['easy', 'سهلة'], ['medium', 'متوسطة'], ['hard', 'صعبة'], ['mixed', 'مختلطة']] },
   { k: 'numbered', label: 'خلايا مرقمة (حرفها مخفي)', opts: [[0, 'بلا'], [5, '5'], [9, '9']] },
   { k: 'golden', label: 'خلايا ذهبية (50 نقطة إضافية)', opts: [[0, 'بلا'], [1, '1'], [2, '2'], [3, '3']] },
+  { k: 'picker', label: 'من يختار الحرف التالي من جواله؟', opts: [['answerer', 'من أجاب'], ['team', 'أي لاعب في فريقه'], ['host', 'المقدم فقط']] },
   { k: 'interrupt', label: 'الجرس أثناء قراءة السؤال', opts: [[true, 'مسموح'], [false, 'بعد القراءة فقط']] },
   { k: 'showQuestion', label: 'نص السؤال على شاشة العرض', opts: [[true, 'يظهر'], [false, 'لا يظهر']] },
 ];

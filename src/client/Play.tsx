@@ -17,6 +17,8 @@ export function Play({ code }: { code: string }) {
   const mine = v?.phase === 'first' && !!me && v.buzzedBy === me.id;
   const was = useRef(false);
   useEffect(() => { if (mine && !was.current) navigator.vibrate?.(120); was.current = mine; }, [mine]);
+  const choosing = v?.phase === 'picking' && !!me && v.picker === me.id;
+  useEffect(() => { if (choosing) navigator.vibrate?.([80, 60, 80]); }, [choosing]);
   useEffect(() => { if (error && token) { store.del(`play:${code}`); setToken(null); } }, [error, token, code]);
 
   const join = async (team: Team) => {
@@ -35,7 +37,8 @@ export function Play({ code }: { code: string }) {
     </main>
   );
   const quit = async () => { if (await act('leave')) { store.del(`play:${code}`); go('/'); } };
-  const myPick = (v.phase === 'picking' || (v.phase === 'spot' && v.cur === null)) && v.turn === me.team && !v.paused;
+  const allowed = v.phase === 'spot' ? v.cur === null : v.phase === 'picking' && v.settings.picker !== 'host' && (!v.picker || v.picker === me.id);
+  const myPick = allowed && v.turn === me.team && !v.paused;
   let state = 'closed', label = 'انتظر', sub = status(v);
   if (!v.paused) {
     if (v.phase === 'buzz' && v.out.includes(me.team)) { sub = 'فريقكم أجاب، والفرصة لغيركم'; }
@@ -53,7 +56,7 @@ export function Play({ code }: { code: string }) {
       {v.phase === 'lobby' ? <section className="wait"><h1>أنت في فريق {v.teamNames[me.team]}</h1><p>انتظر حتى يبدأ المقدم المباراة.</p><div className="pair teamset">{v.teams.filter((t) => t !== me.team).map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => act('team', { team: t })}>انتقل إلى {v.teamNames[t]}</button>)}</div>{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>
         : showBuzzer ? <><Timer v={v} />{v.question?.text && <p className="ptext">{v.question.text}</p>}
           <button className={`buzzer ${state}`} disabled={state !== 'open'} onPointerDown={() => state === 'open' && act('buzz')} onKeyDown={(e) => { if (state === 'open' && !e.repeat && (e.key === 'Enter' || e.key === ' ')) void act('buzz'); }}><b>{label}</b><span>{sub}</span></button></>
-          : <section className="between"><p className="status" role="status">{myPick ? v.phase === 'spot' ? 'اختر حرفًا، واعبر إلى اليسار' : v.blocked.includes(me.team) ? 'طريقكم مسدود: اخطفوا خلية خصم!' : 'دوركم: اختاروا خلية' : status(v)}</p>
+          : <section className="between"><p className="status" role="status">{myPick ? v.phase === 'spot' ? 'اختر حرفًا، واعبر إلى اليسار' : v.blocked.includes(me.team) ? 'طريقكم مسدود: اخطفوا خلية خصم!' : v.picker === me.id ? 'أحسنت! اختر الحرف التالي' : 'دوركم: اختاروا خلية' : status(v)}</p>
             {(v.phase === 'reveal' ? v.question?.answer : v.last?.answer) && <p className="answer">{v.phase === 'reveal' ? v.question!.answer : v.last!.answer}</p>}
             {v.phase === 'spot' && <Timer v={v} />}{v.phase === 'spot' && v.question && <p className="ptext">{v.question.text ?? `حرف ${v.question.letter}`}</p>}
             {v.phase === 'matchEnd' || v.phase === 'spotEnd' ? <Summary v={v} /> : <Board v={v} onPick={myPick ? (i) => act('pick', { cell: i }) : undefined} />}{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>}

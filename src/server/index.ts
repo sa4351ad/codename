@@ -65,7 +65,7 @@ const sec = z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)])
 const settings = z.object({
   mode: z.enum(['family', 'friends', 'school']), bestOf: z.union([z.literal(1), z.literal(3), z.literal(5), z.literal(7)]),
   firstSec: sec, secondSec: sec, audience: z.enum(['kids', 'adults', 'mixed']), level: z.enum(['easy', 'medium', 'hard', 'mixed']),
-  teams: z.union([z.literal(2), z.literal(3), z.literal(4)]), size: z.number().int().min(1).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
+  teams: z.union([z.literal(2), z.literal(3), z.literal(4)]), size: z.number().int().min(1).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(), picker: z.enum(['answerer', 'team', 'host']),
 }).refine((s) => (s.teams === 2 ? s.size >= MIN_SIZE : s.size <= 3), 'حجم اللوحة غير صحيح');
 const color = z.enum(COLOR_IDS);
 const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name, C: name, D: name }).optional(),
@@ -95,7 +95,7 @@ function closeRoom(room: Room) {
 function act(seat: Seat, a: z.infer<typeof action>) {
   const { room, role, playerId } = seat, g = room.game, now = Date.now();
   const me = g.players.find((p) => p.id === playerId);
-  if (a.type === 'pick') return g.pick(a.cell, now, role === 'host' ? undefined : me ? me.team : fail());
+  if (a.type === 'pick') return role === 'host' ? g.pick(a.cell, now) : me ? g.pick(a.cell, now, me.team, me.id) : fail();
   if (a.type === 'buzz') {
     if (role === 'host') return g.buzz(a.team ?? fail(), null, now);
     return me ? g.buzz(me.team, me.id, now) : fail();
