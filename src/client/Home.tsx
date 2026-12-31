@@ -12,7 +12,7 @@ const MODES: { id: Mode; name: string; line: string }[] = [
 type Opt = [string | number | boolean, string];
 const BOARDS: Record<number, { label: string; opts: Opt[] }> = {
   3: { label: 'حجم اللوحة السداسية', opts: [[1, 'صغيرة، 18 خلية'], [2, 'متوسطة، 36 خلية'], [3, 'كبيرة، 60 خلية']] },
-  4: { label: 'حجم اللوحة المثمّنة', opts: [[1, 'صغيرة، 18 خلية'], [2, 'متوسطة، 34 خلية'], [3, 'كبيرة، 58 خلية']] },
+  4: { label: 'حجم اللوحة المثمّنة', opts: [[1, 'صغيرة، 16 خلية'], [2, 'متوسطة، 34 خلية'], [3, 'كبيرة، 58 خلية']] },
 };
 const ORD = { A: 'الأول', B: 'الثاني', C: 'الثالث', D: 'الرابع' };
 const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
@@ -41,7 +41,7 @@ export function Home() {
       <button className="link" onClick={() => setS(null)}>رجوع</button>
       <h1>إعداد {MODES.find((m) => m.id === s.mode)!.name}</h1>
       <fieldset><legend>عدد الفرق</legend><div className="seg">{([2, 3, 4] as const).map((n) => <button key={n} type="button" aria-pressed={s.teams === n} onClick={() => setS({ ...s, teams: n, size: n === 2 ? (s.teams === 2 ? s.size : 5) : s.teams === 2 ? 1 : s.size })}>{n === 2 ? 'فريقان' : `${n} فرق`}</button>)}</div>
-        <p className="rule">{s.teams === 2 ? 'كل فريق يصل ضلعين متقابلين من اللوحة.' : `سباق التاج على لوحة ${s.teams === 3 ? 'سداسية' : 'مثمّنة'}: لكل فريق ضلعان متقابلان، ويفوز من يصل من أحدهما إلى التاج في الوسط.`}</p></fieldset>
+        <p className="rule">{s.teams === 2 ? 'كل فريق يصل ضلعين متقابلين من اللوحة.' : `سباق التاج على لوحة ${s.teams === 3 ? 'سداسية' : 'مثمّنة'}: لكل فريق ضلعان متقابلان، بعدد خلايا متساوٍ لكل الفرق، ويفوز من يصل من أحدهما إلى التاج في الوسط.`}</p></fieldset>
       <div className="names">{TEAMS.slice(0, s.teams).map((t) => <label key={t} className={`t${t}`}>اسم الفريق {ORD[t]}<input maxLength={20} value={names[t]} onChange={(e) => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
       {FIELDS.map((f) => (f.k === 'size' && BOARDS[s.teams] ? { ...f, ...BOARDS[s.teams]! } : f)).map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
         <button key={l} type="button" aria-pressed={s[f.k] === val} onClick={() => setS({ ...s, [f.k]: val })}>{l}</button>)}</div></fieldset>)}

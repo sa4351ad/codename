@@ -8,19 +8,23 @@ export function Letter({ ch }: { ch: string }) {
   return <svg className="qletter" viewBox="0 0 100 100" role="img" aria-label={`حرف ${ch}`}><text x="50" y="50" dy={`${ink(ch).toFixed(3)}em`}>{ch}</text></svg>;
 }
 export const Mark = ({ t }: { t: Team }) => <i className={`mark t${t}`} aria-hidden />;
-export const DIR_TEXT = { v: 'من الأعلى إلى الأسفل', h: 'من اليمين إلى اليسار', d1: 'أعلى اليمين وأسفل اليسار', d2: 'أعلى اليسار وأسفل اليمين' };
+const DIR_TEXT = { v: 'من الأعلى إلى الأسفل', h: 'من اليمين إلى اليسار', d1: 'أعلى اليمين وأسفل اليسار', d2: 'أعلى اليسار وأسفل اليمين' };
 const TURN = { h: 0, v: 90, d1: -45, d2: 45 };
+// اللوحة المثمّنة: أربعة مسارات مائلة، اثنان من الأعلى واثنان من الجانبين
+const DIR_TEXT4 = { h: 'اليسار العلوي واليمين السفلي', d2: 'الأعلى الأيسر والأسفل الأيمن', v: 'الأعلى الأيمن والأسفل الأيسر', d1: 'اليمين العلوي واليسار السفلي' };
+const TURN4 = { h: 25, d2: 65, v: -65, d1: -25 };
+export const dirText = (v: View, t: Team) => { const d = v.dirs[t]; return d ? (v.board.teams === 4 ? DIR_TEXT4 : DIR_TEXT)[d] : ''; };
 /** سهم برأسين يبيّن ضلعَي الفريق */
 export function DirArrow({ v, t }: { v: View; t: Team }) {
   const d = v.dirs[t]; if (!d) return null;
-  return <svg className="arrow" viewBox="0 0 40 40" role="img" aria-label={DIR_TEXT[d]}><path transform={`rotate(${TURN[d]} 20 20)`} d="M2 20 13 9v7h14V9l11 11-11 11v-7H13v7z" fill="currentColor" /></svg>;
+  return <svg className="arrow" viewBox="0 0 40 40" role="img" aria-label={dirText(v, t)}><path transform={`rotate(${(v.board.teams === 4 ? TURN4 : TURN)[d]} 20 20)`} d="M2 20 13 9v7h14V9l11 11-11 11v-7H13v7z" fill="currentColor" /></svg>;
 }
 export function Score({ v }: { v: View }) {
   const side = (t: Team) => (
     <div className={`side t${t}${v.turn === t && v.phase === 'picking' ? ' turn' : ''}`}>
       <span className="tname"><Mark t={t} />{v.teamNames[t]}</span>
       <span className="wins" aria-label={`${v.wins[t]} جولات من ${v.winsNeeded}`}>{Array.from({ length: v.winsNeeded }, (_, i) => <b key={i} className={i < v.wins[t] ? 'on' : ''} />)}</span>
-      <span className="dir"><DirArrow v={v} t={t} />{v.blocked.includes(t) ? 'طريقه مسدود، له الخطف' : v.dirs[t] && <span className="dirtext">{DIR_TEXT[v.dirs[t]!]}</span>}</span>
+      <span className="dir"><DirArrow v={v} t={t} />{v.blocked.includes(t) ? 'طريقه مسدود، له الخطف' : v.dirs[t] && <span className="dirtext">{dirText(v, t)}</span>}</span>
       <span className="pts">{v.points[t]} نقطة</span>
     </div>
   );

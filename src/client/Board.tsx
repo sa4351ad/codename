@@ -34,7 +34,7 @@ export function Board({ v, onPick, stretch }: { v: View; onPick?: (i: number) =>
         <pattern id="bars" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="3.4" fill="#fff" opacity=".24" /></pattern>
         <radialGradient id="lamp" cy=".4"><stop offset="0" stopColor="#fffdf3" /><stop offset="1" stopColor="#ffeab8" /></radialGradient>
       </defs>
-      {def.ring.map((p) => { const t = teamOf(p.dir); return <polygon key={`${p.x},${p.r}`} points={hex(p, sx)} className={`edge ${t ? `t${t}` : 'none'}`} />; })}
+      {def.ring.map((p) => { const t = p.dir && teamOf(p.dir); return <polygon key={`${p.x},${p.r}`} points={hex(p, sx)} className={`edge ${t ? `t${t}` : 'none'}`} />; })}
       {v.cells.map((c, i) => {
         const p = def.cells[i]!, { x, y } = center(p), step = v.path?.indexOf(i) ?? -1;
         if (i === def.crown) return (

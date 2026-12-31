@@ -13,12 +13,16 @@ export const MIN_SIZE = 3, MAX_SIZE = 10;
 
 /** x بأنصاف الخلايا: الجار في الصف نفسه ±2، وفي الصف المجاور ±1 */
 export interface Pos { x: number; r: number }
-export interface BoardDef { crown: number | null; cells: Pos[]; nb: number[][]; zones: Partial<Record<Dir, [number[], number[]]>>; ring: (Pos & { dir: Dir })[] }
+export interface BoardDef { crown: number | null; cells: Pos[]; nb: number[][]; zones: Partial<Record<Dir, [number[], number[]]>>; ring: (Pos & { dir: Dir | null })[] }
 
-/** أطوال الصفوف وعمق الزاوية المقصوصة لكل حجم (1 صغيرة، 2 متوسطة، 3 كبيرة)، اختيرت بالمحاكاة لتتقارب فرص الفرق */
-const CROWN: Record<number, Record<number, { rows: number; top: number; cut: number }>> = {
-  3: { 1: { rows: 5, top: 3, cut: 2 }, 2: { rows: 7, top: 4, cut: 3 }, 3: { rows: 9, top: 5, cut: 4 } },
-  4: { 1: { rows: 5, top: 3, cut: 2 }, 2: { rows: 7, top: 4, cut: 2 }, 3: { rows: 9, top: 5, cut: 3 } },
+/**
+ * لكل حجم (1 صغيرة، 2 متوسطة، 3 كبيرة): أطوال الصفوف، وعدد خلايا كل طرف، وبداية كل طرف على نصف الحافة.
+ * القاعدة: لكل فريق العدد نفسه من خلايا الحافة في كل طرف، والعدد نفسه من خلايا البداية، والبعد نفسه عن التاج.
+ * ما يزيد من خلايا الحافة يبقى محايدًا. اختيرت الأشكال بالبحث والمحاكاة.
+ */
+const CROWN: Record<number, Record<number, { rows: number[]; side: number; arcs: number[] }>> = {
+  3: { 1: { rows: [3, 4, 5, 4, 3], side: 3, arcs: [0, 3, 6] }, 2: { rows: [4, 5, 6, 7, 6, 5, 4], side: 4, arcs: [0, 4, 8] }, 3: { rows: [5, 6, 7, 8, 9, 8, 7, 6, 5], side: 5, arcs: [0, 5, 10] } },
+  4: { 1: { rows: [3, 4, 3, 4, 3], side: 2, arcs: [0, 2, 4, 6] }, 2: { rows: [4, 5, 6, 5, 6, 5, 4], side: 2, arcs: [0, 3, 6, 9] }, 3: { rows: [5, 6, 7, 8, 7, 8, 7, 6, 5], side: 3, arcs: [0, 3, 8, 11] } },
 };
 export const axesOf = (teams: number): Dir[] => (teams === 2 ? ['v', 'h'] : teams === 3 ? ['v', 'd1', 'd2'] : ['v', 'h', 'd1', 'd2']);
 
@@ -34,27 +38,22 @@ function pathBoard(n: number): BoardDef {
   return {
     crown: null, cells, nb: link(cells),
     zones: { v: [k, k.map((c) => (n - 1) * n + c)], h: [k.map((r) => r * n + n - 1), k.map((r) => r * n)] },
-    ring: a.flatMap((r) => a.filter((c) => r < 0 || r >= n || c < 0 || c >= n).map((c) => ({ x: 2 * c + (r & 1), r, dir: (r < 0 || r >= n ? 'v' : 'h') as Dir }))),
+    ring: a.flatMap((r) => a.filter((c) => r < 0 || r >= n || c < 0 || c >= n).map((c) => ({ x: 2 * c + (r & 1), r, dir: r >= 0 && r < n ? 'h' : c >= 0 && c < n ? 'v' : null }) as Pos & { dir: Dir | null })), // الأركان محايدة، فلكل فريق n خلية في كل طرف
   };
 }
 function crownBoard(teams: number, size: number): BoardDef {
-  const { rows, top, cut } = CROWN[teams]![size]!, last = rows - 1, wide = top + cut;
-  const len = (r: number) => { const q = Math.min(r, last - r); return q <= cut ? top + q : wide - ((q - cut) % 2); };
-  const cells: Pos[] = [], L: number[] = [], R: number[] = [];
-  for (let r = 0; r < rows; r++) { L.push(cells.length); for (let i = 0; i < len(r); i++) cells.push({ x: wide - len(r) + 2 * i, r }); R.push(cells.length - 1); }
-  const span = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i), up = span(0, cut), down = span(last - cut, last), mid = span(cut, last - cut);
-  const zones: BoardDef['zones'] = { v: [span(L[0]!, R[0]!), span(L[last]!, R[last]!)], d1: [up.map((r) => R[r]!), down.map((r) => L[r]!)], d2: [up.map((r) => L[r]!), down.map((r) => R[r]!)] };
-  if (teams === 4) zones.h = [mid.map((r) => R[r]!), mid.map((r) => L[r]!)];
-  const inside = new Set(cells.map((p) => `${p.x},${p.r}`)), seen = new Set<string>(), ring: BoardDef['ring'] = [];
-  for (const p of cells) for (const q of around(p)) {
-    const key = `${q.x},${q.r}`; if (inside.has(key) || seen.has(key)) continue; seen.add(key);
-    const right = q.x > wide - 1; let dir: Dir;
-    if (q.r < 0 || q.r > last) dir = 'v';
-    else if (teams === 4 && q.r >= cut && q.r <= last - cut) dir = 'h';
-    else if (q.r === last - q.r) dir = 'd1';
-    else dir = q.r < last - q.r === right ? 'd1' : 'd2';
-    ring.push({ ...q, dir });
-  }
+  const { rows, side, arcs } = CROWN[teams]![size]!, wide = Math.max(...rows), cells = rows.flatMap((len, r) => Array.from({ length: len }, (_, i) => ({ x: wide - len + 2 * i, r })));
+  const at = new Map(cells.map((p, i) => [`${p.x},${p.r}`, i])), seen = new Map<string, Pos>();
+  for (const p of cells) for (const q of around(p)) { const k = `${q.x},${q.r}`; if (!at.has(k)) seen.set(k, q); }
+  // الحافة مرتبة مع عقارب الساعة، تبدأ بعد منتصف اليسار مباشرة وتنتهي به
+  const angle = (p: Pos) => Math.atan2((p.r - (rows.length - 1) / 2) * 1.5, ((p.x - (wide - 1)) * Math.sqrt(3)) / 2);
+  const ring: BoardDef['ring'] = [...seen.values()].sort((a, b) => angle(a) - angle(b)).map((p) => ({ ...p, dir: null })), half = ring.length / 2;
+  const order: Dir[] = teams === 3 ? ['d2', 'v', 'd1'] : ['h', 'd2', 'v', 'd1'], zones: BoardDef['zones'] = {};
+  order.forEach((dir, k) => { zones[dir] = [0, half].map((end) => {
+    const start = new Set<number>();
+    for (let i = 0; i < side; i++) { const p = ring[(arcs[k]! + i + end) % ring.length]!; p.dir = dir; for (const q of around(p)) { const c = at.get(`${q.x},${q.r}`); if (c !== undefined) start.add(c); } }
+    return [...start];
+  }) as [number[], number[]]; });
   return { crown: (cells.length - 1) / 2, cells, nb: link(cells), zones, ring };
 }
 const cache = new Map<string, BoardDef>();

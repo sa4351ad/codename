@@ -4,7 +4,7 @@ import type { Team } from '../core/board';
 import { call, store, useRoom, useWakeLock } from './net';
 import { go } from './main';
 import { Party, ReactBar } from './Party';
-import { Confirm, DIR_TEXT, DirArrow, type Ask, Mark, Notices, Summary, Timer, status, who } from './ui';
+import { Confirm, DirArrow, dirText, type Ask, Mark, Notices, Summary, Timer, status, who } from './ui';
 
 export function Play({ code }: { code: string }) {
   const [token, setToken] = useState(() => store.get(`play:${code}`));
@@ -49,7 +49,7 @@ export function Play({ code }: { code: string }) {
   return (
     <main className={`play player t${me.team}`}><Notices online={online} toast={toast} />
       <Party v={v} me={me.team} /><Confirm ask={ask} onClose={() => setAsk(null)} />
-      <header className="mebar"><span><Mark t={me.team} />{me.name}</span><span><DirArrow v={v} t={me.team} /> {v.teams.length > 2 && v.phase !== 'spot' ? 'من ضلعيكم إلى التاج' : v.dirs[me.team] && DIR_TEXT[v.dirs[me.team]!]}</span><button onClick={() => setAsk({ title: 'الخروج من الغرفة؟', body: 'تفقد نقاطك في هذه المباراة، ويمكنك الانضمام من جديد بالكود.', yes: 'خروج', run: () => void quit() })}>خروج</button></header>
+      <header className="mebar"><span><Mark t={me.team} />{me.name}</span><span><DirArrow v={v} t={me.team} /> {v.teams.length > 2 && v.phase !== 'spot' ? 'من ضلعيكم إلى التاج' : dirText(v, me.team)}</span><button onClick={() => setAsk({ title: 'الخروج من الغرفة؟', body: 'تفقد نقاطك في هذه المباراة، ويمكنك الانضمام من جديد بالكود.', yes: 'خروج', run: () => void quit() })}>خروج</button></header>
       {v.phase === 'lobby' ? <section className="wait"><h1>أنت في فريق {v.teamNames[me.team]}</h1><p>انتظر حتى يبدأ المقدم المباراة.</p><div className="pair teamset">{v.teams.filter((t) => t !== me.team).map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => act('team', { team: t })}>انتقل إلى {v.teamNames[t]}</button>)}</div>{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>
         : showBuzzer ? <><Timer v={v} />{v.question?.text && <p className="ptext">{v.question.text}</p>}
           <button className={`buzzer ${state}`} disabled={state !== 'open'} onPointerDown={() => state === 'open' && act('buzz')} onKeyDown={(e) => { if (state === 'open' && !e.repeat && (e.key === 'Enter' || e.key === ' ')) void act('buzz'); }}><b>{label}</b><span>{sub}</span></button></>

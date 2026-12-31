@@ -30,8 +30,16 @@ describe('اللوحة', () => {
 });
 
 describe('سباق التاج', () => {
+  it('تساوي الحواف: لكل فريق العدد نفسه في كل طرف، في كل الأحجام', () => {
+    for (const [t, z] of [...SIZES.map((x) => [2, x]), ...[3, 4].flatMap((t) => [1, 2, 3].map((x) => [t, x]))]) {
+      const b = makeBoard(t!, z!), ax = axesOf(t!), edge = ax.map((d) => b.ring.filter((p) => p.dir === d).length);
+      expect(new Set(edge).size, `حافة ${t}:${z}`).toBe(1); expect(edge[0]! % 2).toBe(0);
+      expect(new Set(ax.flatMap((d) => b.zones[d]!.map((x) => x.length))).size, `بداية ${t}:${z}`).toBe(1);
+      if (t! > 2) { const far = ax.map((d) => { const dist = new Map([...b.zones[d]![0], ...b.zones[d]![1]].map((i) => [i, 1])), q = [...dist.keys()]; for (const i of q) for (const n of b.nb[i]!) if (!dist.has(n)) { dist.set(n, dist.get(i)! + 1); q.push(n); } return dist.get(b.crown!); }); expect(new Set(far).size, `بعد ${t}:${z}`).toBe(1); }
+    }
+  });
   it('شكل اللوحة: تاج في الوسط، وأضلاع متقابلة متساوية، وحافة لكل اتجاه', () => {
-    expect([1, 2, 3].map((z) => [makeBoard(3, z).cells.length, makeBoard(4, z).cells.length])).toEqual([[19, 19], [37, 35], [61, 59]]);
+    expect([1, 2, 3].map((z) => [makeBoard(3, z).cells.length, makeBoard(4, z).cells.length])).toEqual([[19, 17], [37, 35], [61, 59]]);
     for (const t of [3, 4]) for (const z of [1, 2, 3]) { const b = makeBoard(t, z); expect(b.nb[b.crown!]!.length).toBe(6);
       for (const d of axesOf(t)) { expect(b.zones[d]![0].length).toBe(b.zones[d]![1].length); expect(b.ring.some((x) => x.dir === d)).toBe(true); } }
   });
