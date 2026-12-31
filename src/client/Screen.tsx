@@ -3,6 +3,7 @@ import { Board } from './Board';
 import { SCREENS } from './Connect';
 import { useQr } from './Host';
 import { useCountdown, useRoom, useWakeLock, type View } from './net';
+import { link } from './paths';
 import { mood, play, setMusic, setSound, soundState, type Mood } from './sound';
 import { Floaters, Party } from './Party';
 import { Letter, Missed, Mark, Notices, Score, Summary, Timer, status } from './ui';
@@ -40,6 +41,15 @@ function FullButton() {
   if (!document.fullscreenEnabled) return null;
   return <button aria-pressed={full} onClick={() => void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>{full ? 'تصغير' : 'ملء الشاشة'}</button>;
 }
+/** أزرار اللوحة تختفي بعد ثوانٍ كي لا تغطي حرفًا، وتعود عند اللمس أو الفأرة أو الريموت */
+function useAwake() {
+  const [awake, set] = useState(true);
+  useEffect(() => {
+    let t = 0; const on = () => { set(true); clearTimeout(t); t = window.setTimeout(() => set(false), 6000); }, ev = ['pointermove', 'pointerdown', 'keydown'] as const;
+    on(); ev.forEach((e) => addEventListener(e, on)); return () => { clearTimeout(t); ev.forEach((e) => removeEventListener(e, on)); };
+  }, []);
+  return awake;
+}
 function SoundButtons() {
   const [on, setOn] = useState(() => soundState().on), [mus, setMus] = useState(() => soundState().music);
   return <div className="sound"><button aria-pressed={on} onClick={() => { setSound(!on); setOn(!on); }}>{on ? 'كتم الصوت' : 'تشغيل الصوت'}</button>
@@ -48,9 +58,9 @@ function SoundButtons() {
 
 export function Screen({ code, kind }: { code: string; kind: Kind }) {
   const hello = useMemo(() => ({ event: 'watch', data: { code, questions: kind === 'questions' } }), [code, kind]);
-  const { view: v, error, online, toast } = useRoom(hello), qr = useQr(`${location.origin}/play/${code}`);
-  useWakeLock(); useShow(v);
-  if (error) return <main className="page narrow"><h1>{SCREENS[kind].title}</h1><p>{error}</p><a className="big" href={`/${kind}`}>اكتب كود لعبة أخرى</a></main>;
+  const { view: v, error, online, toast } = useRoom(hello), qr = useQr(location.origin + link('play', code));
+  useWakeLock(); useShow(v); const awake = useAwake();
+  if (error) return <main className="page narrow"><h1>{SCREENS[kind].title}</h1><p>{error}</p><a className="big" href={link(kind)}>اكتب كود لعبة أخرى</a></main>;
   if (!v) return <main className="page narrow"><p>جارٍ الاتصال…</p></main>;
   const sound = <SoundButtons key="sound" />, notices = <><Notices online={online} toast={toast} /><Party key="party" v={v} /><Floaters /></>;
   if (v.phase === 'lobby') return (
@@ -61,7 +71,7 @@ export function Screen({ code, kind }: { code: string; kind: Kind }) {
     </main>
   );
   const q = v.question, cell = v.cur !== null ? v.cells[v.cur] : null;
-  if (kind === 'board') return <main className="onlyboard">{notices}<Board v={v} stretch />{v.phase === 'spot' && <Timer v={v} />}{v.paused && <p className="veil">{status(v)}</p>}{sound}</main>;
+  if (kind === 'board') return <main className={`onlyboard${awake ? '' : ' idle'}`}>{notices}<Board v={v} stretch />{v.phase === 'spot' && <Timer v={v} />}{v.paused && <p className="veil">{status(v)}</p>}{sound}</main>;
 
   const flags = <>{cell?.golden && q && <p className="flag">خلية ذهبية، 50 نقطة إضافية</p>}
     {!v.paused && v.decisive.map((t) => <p key={t} className={`flag t${t}`}>إجابة واحدة تفصل {v.teamNames[t]} عن الفوز</p>)}</>;

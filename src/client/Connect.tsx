@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { go } from './main';
 import { call } from './net';
+import { link } from './paths';
 import type { Kind } from './Screen';
 
 export const SCREENS: Record<Kind, { title: string; line: string }> = {
@@ -18,7 +19,7 @@ export function Connect({ kind }: { kind: Kind }) {
     if (c.length < 5) { sent.current = ''; return; }
     if (sent.current === c) return; sent.current = c;
     setBusy(true); const r = await call('watch', { code: c, questions: kind === 'questions' }); setBusy(false);
-    if (r.ok) go(`/${kind}/${c}`); else { setErr(r.error ?? ''); sent.current = ''; }
+    if (r.ok) go(link(kind, c)); else { setErr(r.error ?? ''); sent.current = ''; }
   };
   return (
     <main className="connect">

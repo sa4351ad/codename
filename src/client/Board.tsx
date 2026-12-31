@@ -50,7 +50,7 @@ export function Board({ v, onPick, stretch }: { v: View; onPick?: (i: number) =>
             aria-label={pick ? `اختر ${label}` : undefined} onKeyDown={pick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } : undefined}>
             <polygon className="body" points={hex(p, sx, 0.95)} />
             {c.owner && <polygon className="tex" points={hex(p, sx, 0.95)} fill={`url(#${TEX[c.owner]})`} />}
-            <text x={x * sx} y={y} dy={`${ink(String(c.letter ?? c.num)).toFixed(3)}em`} className={c.letter ? '' : 'num'}>{c.letter ?? c.num}</text>
+            <text x={x * sx} y={y} dy={`${ink(String(c.letter ?? c.num)).toFixed(3)}em`} className={c.letter ? '' : 'num'} style={sx < 0.9 ? { fontSize: (c.letter ? 47 : 38) * sx * 1.1 } : undefined}>{c.letter ?? c.num}</text>
           </g>
         );
       })}

@@ -8,16 +8,17 @@ import { Connect } from './Connect';
 import { Home } from './Home';
 import { Host } from './Host';
 import { Play } from './Play';
-import { Screen, type Kind } from './Screen';
+import { pageOf } from './paths';
+import { Screen } from './Screen';
 
 export const go = (p: string) => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); scrollTo(0, 0); };
 function App() {
   const [p, setP] = useState(location.pathname);
   useEffect(() => { const f = () => setP(location.pathname); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
-  const [, page, raw] = p.split('/'), code = (raw ?? '').toUpperCase();
+  const [, first, raw] = p.split('/'), page = pageOf(first), code = (raw ?? '').toUpperCase();
   if (code && page === 'host') return <Host key={code} code={code} />;
   if (code && page === 'play') return <Play key={code} code={code} />;
-  if (page === 'screen' || page === 'board' || page === 'questions') return code ? <Screen key={code + page} code={code} kind={page as Kind} /> : <Connect key={page} kind={page as Kind} />;
+  if (page === 'screen' || page === 'board' || page === 'questions') return code ? <Screen key={code + page} code={code} kind={page} /> : <Connect key={page} kind={page} />;
   return <Home />;
 }
 createRoot(document.getElementById('root')!).render(<><Backdrop /><App /></>);

@@ -4,6 +4,7 @@ import { Board } from './Board';
 import { SCREENS } from './Connect';
 import { store, useRoom, useWakeLock } from './net';
 import { go } from './main';
+import { link } from './paths';
 import { Party } from './Party';
 import { Confirm, Letter, Missed, Swatches, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
 
@@ -17,7 +18,7 @@ export function Host({ code }: { code: string }) {
   const { view: v, error, online, toast, act } = useRoom(hello);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [peek, setPeek] = useState(false); const [copied, setCopied] = useState('');
-  const join = `${location.origin}/play/${code}`, qr = useQr(join);
+  const join = location.origin + link('play', code), qr = useQr(join);
   useWakeLock();
   const qText = v?.question?.text;
   useEffect(() => setPeek(false), [qText]);
@@ -26,8 +27,8 @@ export function Host({ code }: { code: string }) {
   const copy = async (k: string, t: string) => { try { await navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(''), 1500); } catch { window.prompt('انسخ الرابط', t); } };
   const school = v.settings.mode === 'school', hide = school && !peek;
 
-  const screens = <><p className="rule">على التلفاز: افتح عنوان الشاشة التي تريدها، واكتب الكود مرة واحدة.</p><div className="screens">{(['screen', 'board', 'questions'] as const).map((p) => [p, SCREENS[p].title] as const).map(([p, n]) => <div key={p}><a href={`/${p}/${code}`} target="_blank" rel="noreferrer"><b>{n}</b><span dir="ltr">{location.host}/{p}</span></a>
-    <button onClick={() => copy(p, `${location.origin}/${p}/${code}`)} aria-label={`نسخ رابط ${n}`}>{copied === p ? 'نُسخ' : 'نسخ'}</button></div>)}</div></>;
+  const screens = <><p className="rule">على التلفاز: افتح عنوان الشاشة التي تريدها، واكتب الكود مرة واحدة.</p><div className="screens">{(['screen', 'board', 'questions'] as const).map((p) => [p, SCREENS[p].title] as const).map(([p, n]) => <div key={p}><a href={link(p, code)} target="_blank" rel="noreferrer"><b>{n}</b><span dir="ltr">{location.host}{link(p)}</span></a>
+    <button onClick={() => copy(p, location.origin + link(p, code))} aria-label={`نسخ رابط ${n}`}>{copied === p ? 'نُسخ' : 'نسخ'}</button></div>)}</div></>;
 
   const leave = async () => { if (await act('close')) { store.del(`host:${code}`); go('/'); } };
   const askClose = () => setAsk({ title: 'إغلاق الغرفة والخروج؟', body: 'يخرج جميع اللاعبين ولا يعود الكود صالحًا.', yes: 'أغلق الغرفة', run: () => void leave() });
@@ -37,7 +38,7 @@ export function Host({ code }: { code: string }) {
     <main className="page lobby"><Notices online={online} toast={toast} />
       <div className="invite"><img src={qr} alt="رمز الانضمام" /><div><p>كود الغرفة</p><strong className="code" dir="ltr">{code}</strong>
         <button onClick={() => copy('j', join)}>{copied === 'j' ? 'نُسخ' : 'نسخ رابط اللاعبين'}</button>
-        <button onClick={() => copy('h', `${location.origin}/host/${code}#${token}`)}>{copied === 'h' ? 'نُسخ' : 'نسخ رابط المقدم لجهاز آخر'}</button>
+        <button onClick={() => copy('h', `${location.origin}${link('host', code)}#${token}`)}>{copied === 'h' ? 'نُسخ' : 'نسخ رابط المقدم لجهاز آخر'}</button>
         <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small></div></div>
       {screens}
       <div className="teams">{v.teams.map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>

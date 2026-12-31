@@ -5,6 +5,7 @@ import { defaultStyle, recolor, type Style } from '../core/colors';
 import { call, paint, store } from './net';
 import { Swatches } from './ui';
 import { go } from './main';
+import { link } from './paths';
 
 const MODES: { id: Mode; name: string; line: string }[] = [
   { id: 'family', name: 'العائلة', line: 'أسئلة للصغار والكبار معًا، أول من يكسب جولتين' },
@@ -37,7 +38,7 @@ export function Home() {
   const create = async () => {
     setBusy(true); const r = await call('create', { settings: s, teamNames: look.names, teamColors: look.colors }); setBusy(false);
     if (!r.ok) return setErr(r.error ?? '');
-    store.set(`host:${r.code}`, String(r.hostToken)); go(`/host/${r.code}`);
+    store.set(`host:${r.code}`, String(r.hostToken)); go(link('host', String(r.code)));
   };
   if (s) return (
     <main className="page narrow">
@@ -56,11 +57,11 @@ export function Home() {
   return (
     <main className="page home">
       <div className="title"><h1>حروف<br />كلاسيكية</h1><p>فريقان أو أكثر، ولوحة وجرس. أجيبوا بكلمة تبدأ بالحرف، وشقّوا طريقكم في اللوحة قبل غيركم.</p></div>
-      <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(`/play/${code.trim().toUpperCase()}`); else setErr('الكود من 5 خانات'); }}>
+      <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(link('play', code.trim().toUpperCase())); else setErr('الكود من 5 خانات'); }}>
         <label htmlFor="code">عندك كود غرفة؟</label>
         <div><input id="code" dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button className="big">ادخل</button></div>
         <p className="tvlinks">صفحات جاهزة للتلفاز: {([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) =>
-          <button key={p} type="button" className="link" onClick={() => go(code.trim().length === 5 ? `/${p}/${code.trim().toUpperCase()}` : `/${p}`)}>{n}</button>)}</p>
+          <button key={p} type="button" className="link" onClick={() => go(link(p, code.trim().length === 5 ? code.trim().toUpperCase() : undefined))}>{n}</button>)}</p>
         {err && <p className="err" role="alert">{err}</p>}
       </form>
       <section><h2>قدّم مسابقة جديدة</h2><div className="modes">{MODES.map((m) => <button key={m.id} onClick={() => setS({ ...PRESETS[m.id] })}><b>{m.name}</b><span>{m.line}</span></button>)}</div></section>
