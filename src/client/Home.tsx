@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react';
 import { MAX_SIZE, MIN_SIZE, TEAMS } from '../core/board';
-import { PRESETS, type Mode, type Settings } from '../core/game';
+import { PRESETS, type Settings } from '../core/game';
 import { defaultStyle, recolor, type Style } from '../core/colors';
 import { call, paint, store } from './net';
 import { Swatches } from './ui';
 import { go } from './main';
 import { link } from './paths';
+import { Landing, MODES } from './Landing';
 
-const MODES: { id: Mode; name: string; line: string }[] = [
-  { id: 'family', name: 'العائلة', line: 'أسئلة للصغار والكبار معًا، أول من يكسب جولتين' },
-  { id: 'friends', name: 'الأصحاب', line: 'جرس سريع وخلايا مرقمة أكثر، أول من يكسب 3 جولات' },
-  { id: 'school', name: 'المدرسة', line: 'بلا أجهزة للطلاب، جولة واحدة بوقت أطول' },
-];
 type Opt = [string | number | boolean, string];
 const BOARDS: Record<number, { label: string; opts: Opt[] }> = {
   3: { label: 'حجم اللوحة السداسية', opts: [[1, 'صغيرة، 18 خلية'], [2, 'متوسطة، 36 خلية'], [3, 'كبيرة، 60 خلية']] },
@@ -33,7 +29,7 @@ const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
 ];
 
 export function Home() {
-  const [code, setCode] = useState(''); const [s, setS] = useState<Settings | null>(null);
+  const [s, setS] = useState<Settings | null>(null);
   const [look, setLook] = useState<Style>(defaultStyle); useEffect(() => paint(look.colors), [look.colors]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const create = async () => {
     setBusy(true); const r = await call('create', { settings: s, teamNames: look.names, teamColors: look.colors }); setBusy(false);
@@ -54,17 +50,5 @@ export function Home() {
       <button className="big" disabled={busy} onClick={create}>أنشئ الغرفة</button>
     </main>
   );
-  return (
-    <main className="page home">
-      <div className="title"><h1>حروف<br />كلاسيكية</h1><p>فريقان أو أكثر، ولوحة وجرس. أجيبوا بكلمة تبدأ بالحرف، وشقّوا طريقكم في اللوحة قبل غيركم.</p></div>
-      <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(link('play', code.trim().toUpperCase())); else setErr('الكود من 5 خانات'); }}>
-        <label htmlFor="code">عندك كود غرفة؟</label>
-        <div><input id="code" dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button className="big">ادخل</button></div>
-        <p className="tvlinks">صفحات جاهزة للتلفاز: {([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) =>
-          <button key={p} type="button" className="link" onClick={() => go(link(p, code.trim().length === 5 ? code.trim().toUpperCase() : undefined))}>{n}</button>)}</p>
-        {err && <p className="err" role="alert">{err}</p>}
-      </form>
-      <section><h2>قدّم مسابقة جديدة</h2><div className="modes">{MODES.map((m) => <button key={m.id} onClick={() => setS({ ...PRESETS[m.id] })}><b>{m.name}</b><span>{m.line}</span></button>)}</div></section>
-    </main>
-  );
+  return <Landing onMode={(m) => { setS({ ...PRESETS[m] }); scrollTo(0, 0); }} />;
 }
