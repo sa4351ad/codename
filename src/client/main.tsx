@@ -4,6 +4,7 @@ import './style.css';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Backdrop } from './Backdrop';
+import { Connect } from './Connect';
 import { Home } from './Home';
 import { Host } from './Host';
 import { Play } from './Play';
@@ -16,7 +17,7 @@ function App() {
   const [, page, raw] = p.split('/'), code = (raw ?? '').toUpperCase();
   if (code && page === 'host') return <Host key={code} code={code} />;
   if (code && page === 'play') return <Play key={code} code={code} />;
-  if (code && (page === 'screen' || page === 'board' || page === 'questions')) return <Screen key={code + page} code={code} kind={page as Kind} />;
+  if (page === 'screen' || page === 'board' || page === 'questions') return code ? <Screen key={code + page} code={code} kind={page as Kind} /> : <Connect key={page} kind={page as Kind} />;
   return <Home />;
 }
 createRoot(document.getElementById('root')!).render(<><Backdrop /><App /></>);

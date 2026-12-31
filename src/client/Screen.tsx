@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
+import { SCREENS } from './Connect';
 import { useQr } from './Host';
 import { useCountdown, useRoom, useWakeLock, type View } from './net';
 import { mood, play, setMusic, setSound, soundState, type Mood } from './sound';
@@ -49,7 +50,7 @@ export function Screen({ code, kind }: { code: string; kind: Kind }) {
   const hello = useMemo(() => ({ event: 'watch', data: { code, questions: kind === 'questions' } }), [code, kind]);
   const { view: v, error, online, toast } = useRoom(hello), qr = useQr(`${location.origin}/play/${code}`);
   useWakeLock(); useShow(v);
-  if (error) return <main className="page narrow"><h1>تعذر فتح الشاشة</h1><p>{error}</p><a className="big" href="/">الصفحة الرئيسية</a></main>;
+  if (error) return <main className="page narrow"><h1>{SCREENS[kind].title}</h1><p>{error}</p><a className="big" href={`/${kind}`}>اكتب كود لعبة أخرى</a></main>;
   if (!v) return <main className="page narrow"><p>جارٍ الاتصال…</p></main>;
   const sound = <SoundButtons key="sound" />, notices = <><Notices online={online} toast={toast} /><Party key="party" v={v} /><Floaters /></>;
   if (v.phase === 'lobby') return (

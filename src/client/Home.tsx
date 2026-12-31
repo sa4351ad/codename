@@ -59,8 +59,8 @@ export function Home() {
       <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(`/play/${code.trim().toUpperCase()}`); else setErr('الكود من 5 خانات'); }}>
         <label htmlFor="code">عندك كود غرفة؟</label>
         <div><input id="code" dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button className="big">ادخل</button></div>
-        <p className="tvlinks">أو اعرض الغرفة على التلفاز: {([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) =>
-          <button key={p} type="button" className="link" onClick={() => (code.trim().length === 5 ? go(`/${p}/${code.trim().toUpperCase()}`) : setErr('اكتب الكود أولًا'))}>{n}</button>)}</p>
+        <p className="tvlinks">صفحات جاهزة للتلفاز: {([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) =>
+          <button key={p} type="button" className="link" onClick={() => go(code.trim().length === 5 ? `/${p}/${code.trim().toUpperCase()}` : `/${p}`)}>{n}</button>)}</p>
         {err && <p className="err" role="alert">{err}</p>}
       </form>
       <section><h2>قدّم مسابقة جديدة</h2><div className="modes">{MODES.map((m) => <button key={m.id} onClick={() => setS({ ...PRESETS[m.id] })}><b>{m.name}</b><span>{m.line}</span></button>)}</div></section>
