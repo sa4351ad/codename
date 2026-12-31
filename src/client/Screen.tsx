@@ -21,7 +21,7 @@ function useShow(v: View | null) {
     if (!v || !phase) return; const was = prev.current; prev.current = phase; if (!was || was === phase) return;
     const asking = phase === 'buzz' || phase === 'reading';
     if (phase === 'first') play('buzz');
-    else if (phase === 'second' || phase === 'reveal') play('wrong');
+    else if (phase === 'second' || phase === 'reveal' || (asking && was === 'first')) play('wrong');
     else if (phase === 'picking' && v.last) play('right');
     else if (phase === 'spot') play('tense');
     else if (phase === 'roundWon' || phase === 'matchEnd') { if (v.winner) play('win'); }
@@ -54,9 +54,9 @@ export function Screen({ code, kind }: { code: string; kind: Kind }) {
   const sound = <SoundButtons key="sound" />, notices = <><Notices online={online} toast={toast} /><Party key="party" v={v} /><Floaters /></>;
   if (v.phase === 'lobby') return (
     <main className="tvlobby">{notices}{sound}
-      <div className="title"><h1>حروف<br />كلاسيكية</h1><p>امسحوا الرمز بالجوال، أو ادخلوا بالكود</p><strong className="code" dir="ltr">{code}</strong><small dir="ltr">{location.host}</small></div>
+      <div className="title"><h1>حروف<br />كلاسيكية</h1><p>{v.teams.length > 2 ? 'سباق التاج: من يصل من ضلعه إلى الوسط أولًا؟' : 'امسحوا الرمز بالجوال، أو ادخلوا بالكود'}</p><strong className="code" dir="ltr">{code}</strong><small dir="ltr">{location.host}</small></div>
       <img src={qr} alt="رمز الانضمام" />
-      <div className="teams">{(['A', 'B'] as const).map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2><p>{v.players.filter((p) => p.team === t).map((p) => p.name).join('، ') || 'بانتظار اللاعبين'}</p></section>)}</div>
+      <div className="teams">{v.teams.map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2><p>{v.players.filter((p) => p.team === t).map((p) => p.name).join('، ') || 'بانتظار اللاعبين'}</p></section>)}</div>
     </main>
   );
   const q = v.question, cell = v.cur !== null ? v.cells[v.cur] : null;

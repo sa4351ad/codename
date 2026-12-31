@@ -57,16 +57,16 @@ function broadcast(room: Room) {
 }
 
 // ---------- المخططات ----------
-const team = z.enum(['A', 'B']);
+const team = z.enum(['A', 'B', 'C', 'D']);
 const name = z.string().trim().min(1, 'اكتب اسمك').max(20, 'الاسم طويل');
 const code = z.string().trim().toUpperCase().length(5, 'الكود من 5 خانات');
 const sec = z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)]);
 const settings = z.object({
   mode: z.enum(['family', 'friends', 'school']), bestOf: z.union([z.literal(1), z.literal(3), z.literal(5), z.literal(7)]),
   firstSec: sec, secondSec: sec, audience: z.enum(['kids', 'adults', 'mixed']), level: z.enum(['easy', 'medium', 'hard', 'mixed']),
-  size: z.number().int().min(MIN_SIZE).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
-});
-const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name }).optional() });
+  teams: z.union([z.literal(2), z.literal(3), z.literal(4)]), size: z.number().int().min(1).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
+}).refine((s) => (s.teams === 2 ? s.size >= MIN_SIZE : s.size <= 3), 'حجم اللوحة غير صحيح');
+const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name, C: name, D: name }).optional() });
 const joinSchema = z.object({ code, name: name.optional(), team: team.optional(), token: z.string().max(64).optional() });
 const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('pick'), cell: z.number().int().min(0).max(MAX_SIZE ** 2 - 1) }),
@@ -99,6 +99,7 @@ function act(seat: Seat, a: z.infer<typeof action>) {
   if (a.type === 'team') {
     if (!me) return fail();
     if (g.s.phase !== 'lobby') throw new GameError('لا يمكن تغيير الفريق أثناء اللعب');
+    if (!g.teams.includes(a.team)) return fail();
     me.team = a.team; return;
   }
   if (a.type === 'react') {
@@ -188,6 +189,7 @@ io.on('connection', (socket) => {
     let p = g.players.find((x) => x.id === known), t = v.token;
     if (!p) {
       if (!v.name || !v.team) throw new GameError('اكتب اسمك واختر فريقك');
+      if (!g.teams.includes(v.team)) fail();
       if (g.players.some((x) => x.name === v.name)) throw new GameError('الاسم مستخدم في الغرفة، اختر غيره');
       if (g.players.length >= MAX_CONNECTIONS) throw new GameError('الغرفة ممتلئة');
       p = { id: randomBytes(6).toString('hex'), name: v.name, team: v.team, online: true, points: 0, correct: 0, buzzes: 0 } satisfies Player;

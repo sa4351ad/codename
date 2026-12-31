@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SIZE, MIN_SIZE, neighbors, winningPath, type Owner } from './board';
+import { MAX_SIZE, MIN_SIZE, axesOf, makeBoard, winningPath, type Owner } from './board';
 import { Game, GRACE, PRESETS, type Settings } from './game';
 import { LETTERS, firstLetter } from './letters';
 import { QUESTIONS } from './questions';
@@ -20,11 +20,40 @@ describe('الحروف والأسئلة', () => {
 
 const SIZES = Array.from({ length: MAX_SIZE - MIN_SIZE + 1 }, (_, i) => MIN_SIZE + i);
 describe('اللوحة', () => {
-  it('الجوار متبادل', () => { for (const N of SIZES) for (let i = 0; i < N * N; i++) for (const n of neighbors(i, N)) expect(neighbors(n, N)).toContain(i); });
+  it('الجوار متبادل', () => { for (const [t, z] of [...SIZES.map((x) => [2, x]), ...[3, 4].flatMap((t) => [1, 2, 3].map((x) => [t, x]))]) makeBoard(t!, z!).nb.forEach((ns, i, nb) => ns.forEach((n) => expect(nb[n]).toContain(i))); });
   it('كل الأحجام: لكل لوحة ممتلئة فائز واحد بالضبط', () => {
     for (const N of SIZES) for (let k = 0; k < 3000; k++) {
       const o: Owner[] = Array.from({ length: N * N }, () => (Math.random() < 0.5 ? 'A' : 'B'));
-      expect(!!winningPath(o, 'A', 'v') !== !!winningPath(o, 'B', 'h')).toBe(true);
+      expect(!!winningPath(makeBoard(2, N), o, 'A', 'v') !== !!winningPath(makeBoard(2, N), o, 'B', 'h')).toBe(true);
+    }
+  });
+});
+
+describe('سباق التاج', () => {
+  it('شكل اللوحة: تاج في الوسط، وأضلاع متقابلة متساوية، وحافة لكل اتجاه', () => {
+    expect([1, 2, 3].map((z) => [makeBoard(3, z).cells.length, makeBoard(4, z).cells.length])).toEqual([[19, 19], [37, 35], [61, 59]]);
+    for (const t of [3, 4]) for (const z of [1, 2, 3]) { const b = makeBoard(t, z); expect(b.nb[b.crown!]!.length).toBe(6);
+      for (const d of axesOf(t)) { expect(b.zones[d]![0].length).toBe(b.zones[d]![1].length); expect(b.ring.some((x) => x.dir === d)).toBe(true); } }
+  });
+  it('الخطأ يفتح الجرس لبقية الفرق، والأخير يجيب مباشرة', () => {
+    const g = make({ teams: 4, size: 1 }); g.start(0); g.buzz('C', null, 0); g.judge(false, 0); expect(g.s.phase).toBe('buzz'); expect(() => g.buzz('C', null, 0)).toThrow();
+    g.buzz('A', null, 0); g.judge(false, 0); g.buzz('D', null, 0); g.judge(false, 0); expect([g.s.phase, g.s.answering]).toEqual(['second', 'B']); g.judge(false, 0); expect(g.s.phase).toBe('reveal');
+  });
+  it('الخطف لمن انسدّ طريقه فقط', () => {
+    const g = make({ teams: 3, size: 1 }); g.start(0); const b = g.board; g.s.phase = 'picking'; g.s.turn = 'A'; g.s.cells.forEach((c) => { c.owner = null; });
+    b.nb[b.crown!]!.forEach((i, k) => { g.s.cells[i]!.owner = k % 2 ? 'B' : 'C'; }); expect(g.blocked).toContain('A'); expect(() => g.pick(b.crown!, 0)).toThrow();
+    const i = b.nb[b.crown!]![0]!, was = g.s.cells[i]!.owner; g.pick(i, 0); g.buzz('A', null, 0); g.judge(true, 0); expect([g.s.cells[i]!.owner, g.s.fx.from]).toEqual(['A', was]);
+    g.s.turn = 'A'; expect(g.blocked).not.toContain('A'); expect(() => g.pick(b.nb[b.crown!]![1]!, 0)).toThrow();
+  });
+  it('مباريات كاملة بثلاثة وأربعة فرق تنتهي دائمًا بفائز', () => {
+    for (let k = 0; k < 120; k++) {
+      const g = make({ teams: k % 2 ? 3 : 4, size: 1 + (k % 3), numbered: 9, golden: 3 }); g.start(0); let guard = 0;
+      while (g.s.phase !== 'matchEnd') {
+        if (++guard > 6000) throw new Error('حلقة'); const t = g.teams[Math.floor(Math.random() * g.teams.length)]!;
+        if (g.s.phase === 'picking') { const steal = g.blocked.includes(g.s.turn), f = g.s.cells.map((c, i) => (i === g.board.crown || (c.owner && !(steal && c.owner !== g.s.turn)) ? -1 : i)).filter((i) => i >= 0); g.pick(f[Math.floor(Math.random() * f.length)]!, 0); }
+        else if (g.s.phase === 'buzz') { if (!g.s.out.includes(t)) g.buzz(t, null, 0); } else if (g.s.phase === 'reveal') g.retry(0); else if (g.s.phase === 'roundWon') { const d = g.s.dirs.A; g.nextRound(0); expect(g.s.dirs.A).not.toBe(d); } else g.judge(Math.random() < 0.7, 0);
+      }
+      expect(g.s.winner).not.toBeNull(); expect(g.s.path!.at(-1)).toBe(g.board.crown); g.startSpot(0); expect(g.board.cells.length).toBe(16);
     }
   });
 });

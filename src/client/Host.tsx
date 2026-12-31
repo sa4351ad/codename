@@ -40,9 +40,10 @@ export function Host({ code }: { code: string }) {
         <button onClick={() => copy('h', `${location.origin}/host/${code}#${token}`)}>{copied === 'h' ? 'نُسخ' : 'نسخ رابط المقدم لجهاز آخر'}</button>
         <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small></div></div>
       {screens}
-      <div className="teams">{(['A', 'B'] as const).map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>
+      <div className="teams">{v.teams.map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>
         <ul>{v.players.filter((p) => p.team === t).map((p) => <li key={p.id} className={p.online ? '' : 'off'}>{p.name}<button className="link" aria-label={`إخراج ${p.name}`} onClick={() => act('kick', { id: p.id })}>إخراج</button></li>)}
           {!v.players.some((p) => p.team === t) && <li className="empty">{school ? 'يكفي زر الفريق عندك، والانضمام اختياري' : 'لم ينضم أحد بعد'}</li>}</ul></section>)}</div>
+      {v.teams.length > 2 && <p className="rule">سباق التاج: لكل فريق ضلعان متقابلان بلونه، ويفوز من يصل من أحدهما إلى التاج في الوسط. من انسدّ طريقه يحق له خطف خلية خصم.</p>}
       <button className="big" onClick={() => act('start')}>ابدأ المباراة</button>
       <button className="link" onClick={askClose}>إغلاق الغرفة والخروج</button>{dialog}
     </main>
@@ -60,10 +61,10 @@ export function Host({ code }: { code: string }) {
             <p className="qtext">{q.text}</p>
             {hide && v.phase !== 'reveal' ? <button className="answer hidden" onClick={() => setPeek(true)}>إظهار الإجابة</button> : <p className="answer">{q.answer}</p>}
           </article>}
-          {v.phase === 'picking' && <p className="hint">{v.last && <>صحيح: <b>{v.last.answer}</b>. </>}اضغط الخلية التي يختارها الفريق.</p>}
+          {v.phase === 'picking' && <p className="hint">{v.last && <>صحيح: <b>{v.last.answer}</b>. </>}{v.blocked.includes(v.turn) ? 'طريق الفريق مسدود: يحق له اختيار خلية حرة أو خطف خلية خصم.' : 'اضغط الخلية التي يختارها الفريق.'}</p>}
           <div className="controls">
             {(v.phase === 'reading' || (v.phase === 'buzz' && v.remaining === null)) && <button className="big" onClick={() => act('openBuzz')}>{v.phase === 'reading' ? 'افتح الجرس' : 'انتهيت من القراءة'}</button>}
-            {v.phase === 'buzz' && <div className="pair">{(['A', 'B'] as const).map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => act('buzz', { team: t })}>سبق {v.teamNames[t]}</button>)}</div>}
+            {v.phase === 'buzz' && <div className="pair teamset">{v.teams.map((t) => <button key={t} className={`teambtn t${t}`} disabled={v.out.includes(t)} onClick={() => act('buzz', { team: t })}>سبق {v.teamNames[t]}</button>)}</div>}
             {answering && <div className="pair"><button className="yes" onClick={() => act('judge', { ok: true })}>صحيح</button><button className="no" onClick={() => act('judge', { ok: false })}>خطأ</button></div>}
             {v.phase === 'reveal' && <button className="big" onClick={() => act('retry')}>سؤال جديد على الخلية</button>}
             {v.phase === 'roundWon' && <button className="big" onClick={() => act('nextRound')}>ابدأ الجولة {v.round + 1}</button>}
@@ -77,7 +78,7 @@ export function Host({ code }: { code: string }) {
           {!v.paused && v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <button onClick={() => act('pause')}>إيقاف مؤقت</button>}<span>الكود <b dir="ltr">{code}</b></span></div>
         {v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <div className="minor">
           {v.phase !== 'roundWon' && v.phase !== 'spot' && <button className="danger" onClick={() => setAsk({ title: 'إنهاء الجولة؟', body: 'تُلغى الجولة الحالية بلا فائز، وتبقى نتيجة الجولات السابقة. تبدأ الجولة التالية بلوحة جديدة.', yes: 'أنهِ الجولة', run: () => void act('endRound') })}>إنهاء الجولة</button>}
-          <button className="danger" onClick={() => setAsk({ title: 'إنهاء اللعب؟', body: `تنتهي المباراة الآن وتظهر النتيجة: ${v.teamNames.A} ${v.wins.A}، ${v.teamNames.B} ${v.wins.B}.`, yes: 'أنهِ اللعب', run: () => void act('endMatch') })}>إنهاء اللعب</button></div>}
+          <button className="danger" onClick={() => setAsk({ title: 'إنهاء اللعب؟', body: `تنتهي المباراة الآن وتظهر النتيجة: ${v.teams.map((t) => `${v.teamNames[t]} ${v.wins[t]}`).join('، ')}.`, yes: 'أنهِ اللعب', run: () => void act('endMatch') })}>إنهاء اللعب</button></div>}
         {dialog}
         <details><summary>شاشات العرض</summary>{screens}</details>
       </section>

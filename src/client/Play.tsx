@@ -4,7 +4,7 @@ import type { Team } from '../core/board';
 import { call, store, useRoom, useWakeLock } from './net';
 import { go } from './main';
 import { Party, ReactBar } from './Party';
-import { Confirm, type Ask, Mark, Notices, Summary, Timer, status, who } from './ui';
+import { Confirm, DIR_TEXT, DirArrow, type Ask, Mark, Notices, Summary, Timer, status, who } from './ui';
 
 export function Play({ code }: { code: string }) {
   const [token, setToken] = useState(() => store.get(`play:${code}`));
@@ -31,28 +31,29 @@ export function Play({ code }: { code: string }) {
     <main className="page narrow joinform"><h1>انضم إلى الغرفة <span dir="ltr">{code}</span></h1>
       <label>اسمك<input autoFocus maxLength={20} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} /></label>
       {err && <p className="err" role="alert">{err}</p>}<p>اختر فريقك</p>
-      <div className="pair">{(['A', 'B'] as const).map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => join(t)}>{v.teamNames[t]}<small>عدد اللاعبين: {v.players.filter((p) => p.team === t).length}</small></button>)}</div>
+      <div className="pair teamset">{v.teams.map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => join(t)}>{v.teamNames[t]}<small>عدد اللاعبين: {v.players.filter((p) => p.team === t).length}</small></button>)}</div>
     </main>
   );
   const quit = async () => { if (await act('leave')) { store.del(`play:${code}`); go('/'); } };
   const myPick = (v.phase === 'picking' || (v.phase === 'spot' && v.cur === null)) && v.turn === me.team && !v.paused;
   let state = 'closed', label = 'انتظر', sub = status(v);
   if (!v.paused) {
-    if (v.phase === 'buzz') { state = 'open'; label = 'اضغط!'; sub = v.question ? `حرف ${v.question.letter}` : ''; }
+    if (v.phase === 'buzz' && v.out.includes(me.team)) { sub = 'فريقكم أجاب، والفرصة لغيركم'; }
+    else if (v.phase === 'buzz') { state = 'open'; label = 'اضغط!'; sub = v.question ? `حرف ${v.question.letter}` : ''; }
     else if (mine) { state = 'mine'; label = 'أجب الآن'; sub = 'أنت الأول'; }
     else if (v.phase === 'first') { label = v.answering === me.team ? 'فريقك يجيب' : 'سبقوكم'; sub = who(v) ?? v.teamNames[v.answering!]; }
-    else if (v.phase === 'second' && v.answering === me.team) { state = 'mine'; label = 'فرصتكم'; sub = 'أخطأ الفريق الآخر، أجيبوا الآن'; }
+    else if (v.phase === 'second' && v.answering === me.team) { state = 'mine'; label = 'فرصتكم'; sub = 'أخطأ غيركم، أجيبوا الآن'; }
     else if (v.phase === 'second') { label = 'انتقلت الفرصة'; sub = `إلى فريق ${v.teamNames[v.answering!]}`; }
   }
   const showBuzzer = ['reading', 'buzz', 'first', 'second'].includes(v.phase) || v.paused;
   return (
     <main className={`play player t${me.team}`}><Notices online={online} toast={toast} />
       <Party v={v} me={me.team} /><Confirm ask={ask} onClose={() => setAsk(null)} />
-      <header className="mebar"><span><Mark t={me.team} />{me.name}</span><span>{v.dirs[me.team] === 'v' ? 'مساركم: أعلى إلى أسفل' : 'مساركم: يمين إلى يسار'}</span><button onClick={() => setAsk({ title: 'الخروج من الغرفة؟', body: 'تفقد نقاطك في هذه المباراة، ويمكنك الانضمام من جديد بالكود.', yes: 'خروج', run: () => void quit() })}>خروج</button></header>
-      {v.phase === 'lobby' ? <section className="wait"><h1>أنت في فريق {v.teamNames[me.team]}</h1><p>انتظر حتى يبدأ المقدم المباراة.</p><button onClick={() => act('team', { team: me.team === 'A' ? 'B' : 'A' })}>انتقل إلى الفريق الآخر</button>{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>
+      <header className="mebar"><span><Mark t={me.team} />{me.name}</span><span><DirArrow v={v} t={me.team} /> {v.teams.length > 2 && v.phase !== 'spot' ? 'من ضلعيكم إلى التاج' : v.dirs[me.team] && DIR_TEXT[v.dirs[me.team]!]}</span><button onClick={() => setAsk({ title: 'الخروج من الغرفة؟', body: 'تفقد نقاطك في هذه المباراة، ويمكنك الانضمام من جديد بالكود.', yes: 'خروج', run: () => void quit() })}>خروج</button></header>
+      {v.phase === 'lobby' ? <section className="wait"><h1>أنت في فريق {v.teamNames[me.team]}</h1><p>انتظر حتى يبدأ المقدم المباراة.</p><div className="pair teamset">{v.teams.filter((t) => t !== me.team).map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => act('team', { team: t })}>انتقل إلى {v.teamNames[t]}</button>)}</div>{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>
         : showBuzzer ? <><Timer v={v} />{v.question?.text && <p className="ptext">{v.question.text}</p>}
           <button className={`buzzer ${state}`} disabled={state !== 'open'} onPointerDown={() => state === 'open' && act('buzz')} onKeyDown={(e) => { if (state === 'open' && !e.repeat && (e.key === 'Enter' || e.key === ' ')) void act('buzz'); }}><b>{label}</b><span>{sub}</span></button></>
-          : <section className="between"><p className="status" role="status">{myPick ? v.phase === 'spot' ? 'اختر حرفًا، واعبر إلى اليسار' : 'دوركم: اختاروا خلية' : status(v)}</p>
+          : <section className="between"><p className="status" role="status">{myPick ? v.phase === 'spot' ? 'اختر حرفًا، واعبر إلى اليسار' : v.blocked.includes(me.team) ? 'طريقكم مسدود: اخطفوا خلية خصم!' : 'دوركم: اختاروا خلية' : status(v)}</p>
             {(v.phase === 'reveal' ? v.question?.answer : v.last?.answer) && <p className="answer">{v.phase === 'reveal' ? v.question!.answer : v.last!.answer}</p>}
             {v.phase === 'spot' && <Timer v={v} />}{v.phase === 'spot' && v.question && <p className="ptext">{v.question.text ?? `حرف ${v.question.letter}`}</p>}
             {v.phase === 'matchEnd' || v.phase === 'spotEnd' ? <Summary v={v} /> : <Board v={v} onPick={myPick ? (i) => act('pick', { cell: i }) : undefined} />}{v.settings.mode !== 'school' && <ReactBar act={act} />}</section>}

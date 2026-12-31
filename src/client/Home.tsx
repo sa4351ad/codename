@@ -1,20 +1,25 @@
 import { useState } from 'react';
-import { MAX_SIZE, MIN_SIZE } from '../core/board';
+import { MAX_SIZE, MIN_SIZE, TEAMS } from '../core/board';
 import { PRESETS, type Mode, type Settings } from '../core/game';
 import { call, store } from './net';
 import { go } from './main';
 
 const MODES: { id: Mode; name: string; line: string }[] = [
-  { id: 'family', name: 'العائلة', line: 'أسئلة للصغار والكبار معًا، من أفضل 3 جولات' },
-  { id: 'friends', name: 'الأصحاب', line: 'جرس سريع وخلايا مرقمة أكثر، من أفضل 5 جولات' },
+  { id: 'family', name: 'العائلة', line: 'أسئلة للصغار والكبار معًا، أول من يكسب جولتين' },
+  { id: 'friends', name: 'الأصحاب', line: 'جرس سريع وخلايا مرقمة أكثر، أول من يكسب 3 جولات' },
   { id: 'school', name: 'المدرسة', line: 'بلا أجهزة للطلاب، جولة واحدة بوقت أطول' },
 ];
 type Opt = [string | number | boolean, string];
+const BOARDS: Record<number, { label: string; opts: Opt[] }> = {
+  3: { label: 'حجم اللوحة السداسية', opts: [[1, 'صغيرة، 18 خلية'], [2, 'متوسطة، 36 خلية'], [3, 'كبيرة، 60 خلية']] },
+  4: { label: 'حجم اللوحة المثمّنة', opts: [[1, 'صغيرة، 18 خلية'], [2, 'متوسطة، 34 خلية'], [3, 'كبيرة، 58 خلية']] },
+};
+const ORD = { A: 'الأول', B: 'الثاني', C: 'الثالث', D: 'الرابع' };
 const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
-  { k: 'bestOf', label: 'عدد الجولات (الأفضل من)', opts: [[1, '1'], [3, '3'], [5, '5'], [7, '7']] },
+  { k: 'bestOf', label: 'كم جولة يكسبها الفريق ليفوز بالمباراة؟', opts: [[1, '1'], [3, '2'], [5, '3'], [7, '4']] },
   { k: 'size', label: 'حجم اللوحة (كلما كبرت طالت الجولة)', opts: Array.from({ length: MAX_SIZE - MIN_SIZE + 1 }, (_, i) => [MIN_SIZE + i, `${MIN_SIZE + i}×${MIN_SIZE + i}`] as Opt) },
   { k: 'firstSec', label: 'وقت الإجابة بالثواني', opts: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
-  { k: 'secondSec', label: 'وقت الفريق الآخر بعد الخطأ', opts: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
+  { k: 'secondSec', label: 'وقت الفرصة الأخيرة بعد خطأ غيره', opts: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
   { k: 'audience', label: 'الأسئلة', opts: [['kids', 'للصغار'], ['adults', 'للكبار'], ['mixed', 'مختلطة']] },
   { k: 'level', label: 'الصعوبة', opts: [['easy', 'سهلة'], ['medium', 'متوسطة'], ['hard', 'صعبة'], ['mixed', 'مختلطة']] },
   { k: 'numbered', label: 'خلايا مرقمة (حرفها مخفي)', opts: [[0, 'بلا'], [5, '5'], [9, '9']] },
@@ -25,7 +30,7 @@ const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
 
 export function Home() {
   const [code, setCode] = useState(''); const [s, setS] = useState<Settings | null>(null);
-  const [names, setNames] = useState({ A: 'الأخضر', B: 'الأحمر' }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [names, setNames] = useState({ A: 'الأخضر', B: 'الأحمر', C: 'البنفسجي', D: 'البرتقالي' }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const create = async () => {
     setBusy(true); const r = await call('create', { settings: s, teamNames: names }); setBusy(false);
     if (!r.ok) return setErr(r.error ?? '');
@@ -35,8 +40,10 @@ export function Home() {
     <main className="page narrow">
       <button className="link" onClick={() => setS(null)}>رجوع</button>
       <h1>إعداد {MODES.find((m) => m.id === s.mode)!.name}</h1>
-      <div className="names">{(['A', 'B'] as const).map((t) => <label key={t} className={`t${t}`}>اسم الفريق {t === 'A' ? 'الأول' : 'الثاني'}<input maxLength={20} value={names[t]} onChange={(e) => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
-      {FIELDS.map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
+      <fieldset><legend>عدد الفرق</legend><div className="seg">{([2, 3, 4] as const).map((n) => <button key={n} type="button" aria-pressed={s.teams === n} onClick={() => setS({ ...s, teams: n, size: n === 2 ? (s.teams === 2 ? s.size : 5) : s.teams === 2 ? 1 : s.size })}>{n === 2 ? 'فريقان' : `${n} فرق`}</button>)}</div>
+        <p className="rule">{s.teams === 2 ? 'كل فريق يصل ضلعين متقابلين من اللوحة.' : `سباق التاج على لوحة ${s.teams === 3 ? 'سداسية' : 'مثمّنة'}: لكل فريق ضلعان متقابلان، ويفوز من يصل من أحدهما إلى التاج في الوسط.`}</p></fieldset>
+      <div className="names">{TEAMS.slice(0, s.teams).map((t) => <label key={t} className={`t${t}`}>اسم الفريق {ORD[t]}<input maxLength={20} value={names[t]} onChange={(e) => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
+      {FIELDS.map((f) => (f.k === 'size' && BOARDS[s.teams] ? { ...f, ...BOARDS[s.teams]! } : f)).map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
         <button key={l} type="button" aria-pressed={s[f.k] === val} onClick={() => setS({ ...s, [f.k]: val })}>{l}</button>)}</div></fieldset>)}
       {err && <p className="err" role="alert">{err}</p>}
       <button className="big" disabled={busy} onClick={create}>أنشئ الغرفة</button>
@@ -44,7 +51,7 @@ export function Home() {
   );
   return (
     <main className="page home">
-      <div className="title"><h1>حروف<br />كلاسيكية</h1><p>فريقان ولوحة وجرس. أجيبوا بكلمة تبدأ بالحرف، وصِلوا طرفي اللوحة قبل الفريق الآخر.</p></div>
+      <div className="title"><h1>حروف<br />كلاسيكية</h1><p>فريقان أو أكثر، ولوحة وجرس. أجيبوا بكلمة تبدأ بالحرف، وشقّوا طريقكم في اللوحة قبل غيركم.</p></div>
       <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(`/play/${code.trim().toUpperCase()}`); else setErr('الكود من 5 خانات'); }}>
         <label htmlFor="code">عندك كود غرفة؟</label>
         <div><input id="code" dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button className="big">ادخل</button></div>

@@ -3,7 +3,7 @@ import type { Team } from '../core/board';
 import { sock, type View } from './net';
 import { play } from './sound';
 
-const TEAM: Record<Team, string[]> = { A: ['#2fd08a', '#128a55', '#b6f5d5', '#ffffff'], B: ['#ff6b5e', '#d23b3b', '#ffc9c2', '#ffffff'] };
+const TEAM: Record<Team, string[]> = { A: ['#2fd08a', '#128a55', '#b6f5d5', '#ffffff'], B: ['#ff6b5e', '#d23b3b', '#ffc9c2', '#ffffff'], C: ['#b07bff', '#7d3fc4', '#e2ccff', '#ffffff'], D: ['#ff9d3c', '#d9680b', '#ffdcb0', '#ffffff'] };
 const GOLD = ['#ffc53d', '#ffe08a', '#fff3c4', '#ff9f1a'];
 interface P { x: number; y: number; vx: number; vy: number; s: number; r: number; vr: number; c: string; life: number; round: boolean; drag: number }
 
@@ -49,11 +49,12 @@ export function Party({ v, me, quiet }: { v: View; me?: Team; quiet?: boolean })
   useEffect(() => {
     if (seen.current === null) { seen.current = fx.n; return; }
     if (fx.n <= seen.current) return; seen.current = fx.n;
-    const st = stage.current!, still = matchMedia('(prefers-reduced-motion: reduce)').matches, t = fx.team, cols = t ? TEAM[t] : GOLD, name = t ? v.teamNames[t] : '', score = `${v.teamNames.A} ${v.wins.A}، ${v.teamNames.B} ${v.wins.B}`;
+    const st = stage.current!, still = matchMedia('(prefers-reduced-motion: reduce)').matches, t = fx.team, cols = t ? TEAM[t] : GOLD, name = t ? v.teamNames[t] : '', score = v.teams.map((x) => `${v.teamNames[x]} ${v.wins[x]}`).join('، ');
     const mine = me && me === t, show = (title: string, sub: string, ms: number, trophy = false, big = false) => { if (quiet) return; const wait = big && !fx.kind.startsWith('spot') ? 1300 : 0; /* ليُرى المسار الفائز أولًا */ later.current.push(setTimeout(() => setB({ key: fx.n, title, sub, team: t, trophy, big }), wait)); setTimeout(() => setB((x) => (x?.key === fx.n ? null : x)), wait + ms); };
     if (fx.kind === 'right') {
       if (!still) { if (fx.gold) st.rain(GOLD, 110); else st.cannons(cols, 22); }
       if (fx.gold) show('خلية ذهبية!', `50 نقطة إضافية لفريق ${name}`, 2400);
+      else if (fx.from) show('خُطفت الخلية!', `${name} ينتزعها من ${v.teamNames[fx.from]}`, 2400);
       else if (fx.streak >= 3) show(`${fx.streak} على التوالي!`, `فريق ${name} مشتعل`, 2200);
     }
     if (fx.kind === 'round') { if (!still) { st.cannons([...cols, ...GOLD], 130); st.fireworks(cols, 2); } show(mine ? 'فزتم بالجولة!' : `الجولة لفريق ${name}`, me && !mine ? 'الجولة القادمة لكم' : score, 5000, false, true); }

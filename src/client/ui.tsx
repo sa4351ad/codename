@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { Team } from '../core/board';
 import { useInk } from './ink';
 import { useCountdown, type View } from './net';
@@ -8,16 +8,23 @@ export function Letter({ ch }: { ch: string }) {
   return <svg className="qletter" viewBox="0 0 100 100" role="img" aria-label={`حرف ${ch}`}><text x="50" y="50" dy={`${ink(ch).toFixed(3)}em`}>{ch}</text></svg>;
 }
 export const Mark = ({ t }: { t: Team }) => <i className={`mark t${t}`} aria-hidden />;
+export const DIR_TEXT = { v: 'من الأعلى إلى الأسفل', h: 'من اليمين إلى اليسار', d1: 'أعلى اليمين وأسفل اليسار', d2: 'أعلى اليسار وأسفل اليمين' };
+const TURN = { h: 0, v: 90, d1: -45, d2: 45 };
+/** سهم برأسين يبيّن ضلعَي الفريق */
+export function DirArrow({ v, t }: { v: View; t: Team }) {
+  const d = v.dirs[t]; if (!d) return null;
+  return <svg className="arrow" viewBox="0 0 40 40" role="img" aria-label={DIR_TEXT[d]}><path transform={`rotate(${TURN[d]} 20 20)`} d="M2 20 13 9v7h14V9l11 11-11 11v-7H13v7z" fill="currentColor" /></svg>;
+}
 export function Score({ v }: { v: View }) {
   const side = (t: Team) => (
     <div className={`side t${t}${v.turn === t && v.phase === 'picking' ? ' turn' : ''}`}>
       <span className="tname"><Mark t={t} />{v.teamNames[t]}</span>
       <span className="wins" aria-label={`${v.wins[t]} جولات من ${v.winsNeeded}`}>{Array.from({ length: v.winsNeeded }, (_, i) => <b key={i} className={i < v.wins[t] ? 'on' : ''} />)}</span>
-      <span className="dir">{v.dirs[t] === 'v' ? 'من الأعلى إلى الأسفل' : 'من اليمين إلى اليسار'}</span>
+      <span className="dir"><DirArrow v={v} t={t} />{v.blocked.includes(t) ? 'طريقه مسدود، له الخطف' : v.dirs[t] && <span className="dirtext">{DIR_TEXT[v.dirs[t]!]}</span>}</span>
       <span className="pts">{v.points[t]} نقطة</span>
     </div>
   );
-  return <header className="score">{side('A')}{side('B')}</header>;
+  return <header className={`score n${v.teams.length}`}>{v.teams.map((t) => <Fragment key={t}>{side(t)}</Fragment>)}</header>;
 }
 export function Timer({ v }: { v: View }) {
   const c = useCountdown(v); if (!c) return null;
@@ -29,9 +36,9 @@ export function status(v: View): string {
   if (v.paused) return v.hostOnline ? 'اللعبة متوقفة مؤقتًا' : 'بانتظار عودة المقدم';
   switch (v.phase) {
     case 'lobby': return 'بانتظار بدء المباراة';
-    case 'picking': return `الاختيار لفريق ${n[v.turn]}`;
+    case 'picking': return v.blocked.includes(v.turn) ? `الاختيار لفريق ${n[v.turn]}، وله أن يخطف خلية خصم` : `الاختيار لفريق ${n[v.turn]}`;
     case 'reading': return 'استمعوا إلى السؤال';
-    case 'buzz': return 'الجرس مفتوح';
+    case 'buzz': return v.out.length ? `الجرس مفتوح لفريق ${v.teams.filter((t) => !v.out.includes(t)).map((t) => n[t]).join(' أو ')}` : 'الجرس مفتوح';
     case 'first': return who(v) ? `الجواب عند ${who(v)}، فريق ${n[v.answering!]}` : `الإجابة لفريق ${n[v.answering!]}`;
     case 'second': return `الفرصة انتقلت إلى فريق ${n[v.answering!]}`;
     case 'reveal': return 'لم تُعرف الإجابة';
