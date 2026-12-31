@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { Team } from '../core/board';
 import { useInk } from './ink';
 import { useCountdown, type View } from './net';
@@ -31,12 +32,22 @@ export function status(v: View): string {
     case 'picking': return `الاختيار لفريق ${n[v.turn]}`;
     case 'reading': return 'استمعوا إلى السؤال';
     case 'buzz': return 'الجرس مفتوح';
-    case 'first': return who(v) ? `${who(v)} يجيب لفريق ${n[v.answering!]}` : `الإجابة لفريق ${n[v.answering!]}`;
+    case 'first': return who(v) ? `الجواب عند ${who(v)}، فريق ${n[v.answering!]}` : `الإجابة لفريق ${n[v.answering!]}`;
     case 'second': return `الفرصة انتقلت إلى فريق ${n[v.answering!]}`;
     case 'reveal': return 'لم تُعرف الإجابة';
-    case 'roundWon': return `فاز فريق ${n[v.winner!]} بالجولة ${v.round}`;
-    case 'matchEnd': return `فاز فريق ${n[v.winner!]} بالمباراة`;
+    case 'roundWon': return !v.winner ? `انتهت الجولة ${v.round} بلا فائز` : `فاز فريق ${n[v.winner!]} بالجولة ${v.round}`;
+    case 'matchEnd': return !v.winner ? 'انتهت المباراة بالتعادل' : `فاز فريق ${n[v.winner!]} بالمباراة`;
+    case 'spot': return v.cur === null ? `دائرة الضوء: بطل ${n[v.turn]} يختار حرفًا` : `دائرة الضوء: أجب يا بطل ${n[v.turn]}`;
+    case 'spotEnd': return v.path ? `بطل ${n[v.turn]} عبَر اللوحة!` : 'انتهت دائرة الضوء';
   }
+}
+export function Missed({ v }: { v: View }) { return v.missed.length ? <div className="missed"><b>إجابات لم تُعرف</b>{v.missed.slice(-6).map((m) => <p key={m.text}>{m.text} <strong>{m.answer}</strong></p>)}</div> : null; }
+export interface Ask { title: string; body: string; yes: string; run: () => void }
+export function Confirm({ ask, onClose }: { ask: Ask | null; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (ask) ref.current?.showModal(); else ref.current?.close(); }, [ask]);
+  return <dialog ref={ref} onClose={onClose} aria-labelledby="ask-t">{ask && <><h2 id="ask-t">{ask.title}</h2><p>{ask.body}</p>
+    <div className="pair"><button autoFocus className="big" onClick={onClose}>متابعة اللعب</button><button className="danger" onClick={() => { ask.run(); onClose(); }}>{ask.yes}</button></div></>}</dialog>;
 }
 export function Notices({ online, toast }: { online: boolean; toast: string }) {
   return <>{!online && <div className="offline" role="status">انقطع الاتصال، نعيد المحاولة…</div>}{toast && <div className="toast" role="alert">{toast}</div>}</>;

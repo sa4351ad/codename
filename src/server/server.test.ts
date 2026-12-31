@@ -50,6 +50,14 @@ it('عودة اللاعب إلى مكانه، وتوقف اللعب مع انق�
   expect(p2.v.paused).toBe(false); expect(Math.abs(p2.v.remaining! - left)).toBeLessThan(150);
 });
 
+it('مغادرة اللاعب وإغلاق الغرفة', async () => {
+  const { h, code } = await room(); const p = new Client(), q = new Client(); let closed = false; q.s.on('closed', () => { closed = true; });
+  await p.call('join', { code, name: 'سارة', team: 'A' }); await q.call('join', { code, name: 'علي', team: 'B' });
+  expect((await p.act('leave')).ok).toBe(true); await wait(); expect(h.v.players.map((x) => x.name)).toEqual(['علي']);
+  expect((await q.act('close')).ok).toBe(false); expect((await h.act('close')).ok).toBe(true); await wait(); expect(closed).toBe(true);
+  expect((await p.call('watch', { code })).ok).toBe(false);
+});
+
 it('المؤقت على الخادم ينقل الفرصة وحده', async () => {
   const { h } = await room({ firstSec: 5 }); await h.act('start'); await h.act('buzz', { team: 'A' });
   await wait(6800); expect([h.v.phase, h.v.answering]).toEqual(['second', 'B']);

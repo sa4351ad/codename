@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { N, neighbors, winningPath, type Owner } from './board';
+import { MAX_SIZE, MIN_SIZE, neighbors, winningPath, type Owner } from './board';
 import { Game, GRACE, PRESETS, type Settings } from './game';
 import { LETTERS, firstLetter } from './letters';
 import { QUESTIONS } from './questions';
@@ -18,11 +18,12 @@ describe('الحروف والأسئلة', () => {
   });
 });
 
+const SIZES = Array.from({ length: MAX_SIZE - MIN_SIZE + 1 }, (_, i) => MIN_SIZE + i);
 describe('اللوحة', () => {
-  it('الجوار متبادل', () => { for (let i = 0; i < N * N; i++) for (const n of neighbors(i)) expect(neighbors(n)).toContain(i); });
-  it('10000 لوحة ممتلئة لكل منها فائز واحد', () => {
-    for (let k = 0; k < 10000; k++) {
-      const o: Owner[] = Array.from({ length: 25 }, () => (Math.random() < 0.5 ? 'A' : 'B'));
+  it('الجوار متبادل', () => { for (const N of SIZES) for (let i = 0; i < N * N; i++) for (const n of neighbors(i, N)) expect(neighbors(n, N)).toContain(i); });
+  it('كل الأحجام: لكل لوحة ممتلئة فائز واحد بالضبط', () => {
+    for (const N of SIZES) for (let k = 0; k < 3000; k++) {
+      const o: Owner[] = Array.from({ length: N * N }, () => (Math.random() < 0.5 ? 'A' : 'B'));
       expect(!!winningPath(o, 'A', 'v') !== !!winningPath(o, 'B', 'h')).toBe(true);
     }
   });
@@ -57,13 +58,27 @@ describe('سير اللعب', () => {
     const g = make({ numbered: 9, golden: 3, showQuestion: false }); g.start(0); const v = g.view(false, 0);
     expect(v.question!.answer).toBeNull(); expect(v.question!.text).toBeNull();
     v.cells.forEach((c, i) => { if (i !== v.cur) { expect(c.golden).toBe(false); if (c.num) expect(c.letter).toBeNull(); } });
-    expect(JSON.stringify(v)).not.toContain(g.s.q!.answer); expect(g.view(true, 0).question!.answer).toBe(g.s.q!.answer);
+    expect(JSON.stringify(v)).not.toContain(g.s.q!.answer); const qs = g.view(false, 0, true).question!; expect(qs.text).toBe(g.s.q!.text); expect(qs.answer).toBeNull(); expect(g.view(true, 0).question!.answer).toBe(g.s.q!.answer);
+  });
+  it('إنهاء الجولة واللعب يدويًا', () => {
+    const g = make(); g.start(0); g.buzz('A', null, 0); g.pause(0); g.endRound();
+    expect([g.s.phase, g.s.winner, g.paused, g.dueAt]).toEqual(['roundWon', null, null, null]); expect(() => g.endRound()).toThrow();
+    g.nextRound(0); expect(g.s.round).toBe(2); g.s.wins.B = 1; g.endMatch(); expect([g.s.phase, g.s.winner]).toEqual(['matchEnd', 'B']);
+    g.undo(); expect(g.s.phase).toBe('buzz'); g.s.wins.B = 0; g.endMatch(); expect(g.s.winner).toBeNull(); g.start(0); expect(g.s.round).toBe(1);
+  });
+  it('دائرة الضوء: فوز، وانسداد الطريق، وانتهاء الوقت', () => {
+    const at = () => { const g = make(); g.start(0); g.s.wins.B = 1; g.endMatch(); g.startSpot(0); return g; };
+    let g = at(); expect(g.s.cells.length).toBe(16); expect(() => g.endRound()).toThrow();
+    for (let c = 0; c < 4; c++) { g.pick(c, 0); expect(g.view(false, 0).question!.answer).toBeNull(); g.judge(true, 0); } expect([g.s.phase, g.s.fx.kind, g.s.points.B]).toEqual(['spotEnd', 'spotWin', 100]);
+    g = at(); for (let r = 0; r < 4 && g.s.phase === 'spot'; r++) { g.pick(r * 4 + 1, 0); g.judge(false, 0); if (g.s.phase === 'spot') { g.pick(r * 4 + 2, 0); g.judge(false, 0); } }
+    expect([g.s.phase, g.s.fx.kind]).toEqual(['spotEnd', 'spotLose']); expect(g.view(false, 0).missed.length).toBeGreaterThan(3);
+    g = at(); g.pick(0, 0); g.judge(true, 0); g.undo(); expect(g.s.deadline).toBe(60_000); expect(g.tick(60_000)).toBe(true); expect(g.s.phase).toBe('spotEnd'); g.start(0); expect(g.s.phase).toBe('buzz');
   });
   it('مباراة كاملة: تبديل الاتجاه والفوز والتراجع عن حكم أنهى الجولة', () => {
-    for (let k = 0; k < 300; k++) {
-      const g = make({ numbered: 9, golden: 3 }); g.start(0); let guard = 0;
+    for (let k = 0; k < 160; k++) {
+      const g = make({ numbered: 9, golden: 3, size: SIZES[k % SIZES.length]! }); g.start(0); let guard = 0;
       while (g.s.phase !== 'matchEnd') {
-        if (++guard > 500) throw new Error('حلقة');
+        if (++guard > 3000) throw new Error('حلقة');
         if (g.s.phase === 'picking') { const f = g.s.cells.map((c, i) => (c.owner ? -1 : i)).filter((i) => i >= 0); g.pick(f[Math.floor(Math.random() * f.length)]!, 0); }
         else if (g.s.phase === 'buzz') g.buzz(Math.random() < 0.5 ? 'A' : 'B', null, 0);
         else if (g.s.phase === 'first' || g.s.phase === 'second') g.judge(Math.random() < 0.6, 0);

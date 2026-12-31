@@ -28,9 +28,10 @@ export function useRoom(hello: { event: string; data: unknown } | null) {
     const state = (v: RoomView) => setView({ ...v, endsAt: v.remaining === null || v.paused ? null : performance.now() + v.remaining });
     const down = () => setOnline(false);
     const kicked = () => { setView(null); setError('أخرجك المقدم من الغرفة'); };
-    s.on('connect', enter); s.on('state', state); s.on('disconnect', down); s.on('kicked', kicked);
+    const closed = () => { setView(null); setError('أغلق المقدم الغرفة. شكرًا للعبكم!'); };
+    s.on('connect', enter); s.on('state', state); s.on('disconnect', down); s.on('kicked', kicked); s.on('closed', closed);
     if (s.connected) void enter();
-    return () => { s.off('connect', enter); s.off('state', state); s.off('disconnect', down); s.off('kicked', kicked); };
+    return () => { s.off('connect', enter); s.off('state', state); s.off('disconnect', down); s.off('kicked', kicked); s.off('closed', closed); };
     // eslint-disable-next-line
   }, [key]);
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);

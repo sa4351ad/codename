@@ -2,9 +2,12 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from './Board';
 import { store, useRoom, useWakeLock } from './net';
-import { Letter, Mark, Notices, Score, Summary, Timer, status } from './ui';
+import { go } from './main';
+import { Party } from './Party';
+import { Confirm, Letter, Missed, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
 
-export function useQr(url: string) { const [q, set] = useState(''); useEffect(() => { void QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#2a1912', light: '#fbf1d6' } }).then(set); }, [url]); return q; }
+const SCREENS = [['screen', 'الشاشة الكاملة', 'لوحة وسؤال ونتيجة'], ['board', 'شاشة العرض للوحة فقط', 'اللوحة وحدها بملء الشاشة'], ['questions', 'شاشة الأسئلة فقط', 'السؤال والمؤقت بخط كبير']] as const;
+export function useQr(url: string) { const [q, set] = useState(''); useEffect(() => { void QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#1d2b5c', light: '#ffffff' } }).then(set); }, [url]); return q; }
 
 export function Host({ code }: { code: string }) {
   const hash = location.hash.slice(1);
@@ -12,8 +15,9 @@ export function Host({ code }: { code: string }) {
   const token = store.get(`host:${code}`) ?? '';
   const hello = useMemo(() => ({ event: 'host', data: { code, token } }), [code, token]);
   const { view: v, error, online, toast, act } = useRoom(hello);
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [peek, setPeek] = useState(false); const [copied, setCopied] = useState('');
-  const join = `${location.origin}/play/${code}`, screen = `${location.origin}/screen/${code}`, qr = useQr(join);
+  const join = `${location.origin}/play/${code}`, qr = useQr(join);
   useWakeLock();
   const qText = v?.question?.text;
   useEffect(() => setPeek(false), [qText]);
@@ -22,22 +26,30 @@ export function Host({ code }: { code: string }) {
   const copy = async (k: string, t: string) => { try { await navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(''), 1500); } catch { window.prompt('انسخ الرابط', t); } };
   const school = v.settings.mode === 'school', hide = school && !peek;
 
+  const screens = <div className="screens">{SCREENS.map(([p, n, d]) => <div key={p}><a href={`/${p}/${code}`} target="_blank" rel="noreferrer"><b>{n}</b><span>{d}</span></a>
+    <button onClick={() => copy(p, `${location.origin}/${p}/${code}`)} aria-label={`نسخ رابط ${n}`}>{copied === p ? 'نُسخ' : 'نسخ'}</button></div>)}</div>;
+
+  const leave = async () => { if (await act('close')) { store.del(`host:${code}`); go('/'); } };
+  const askClose = () => setAsk({ title: 'إغلاق الغرفة والخروج؟', body: 'يخرج جميع اللاعبين ولا يعود الكود صالحًا.', yes: 'أغلق الغرفة', run: () => void leave() });
+  const dialog = <Confirm ask={ask} onClose={() => setAsk(null)} />;
+
   if (v.phase === 'lobby') return (
     <main className="page lobby"><Notices online={online} toast={toast} />
       <div className="invite"><img src={qr} alt="رمز الانضمام" /><div><p>كود الغرفة</p><strong className="code" dir="ltr">{code}</strong>
         <button onClick={() => copy('j', join)}>{copied === 'j' ? 'نُسخ' : 'نسخ رابط اللاعبين'}</button>
-        <a className="btn" href={screen} target="_blank" rel="noreferrer">افتح شاشة العرض</a>
         <button onClick={() => copy('h', `${location.origin}/host/${code}#${token}`)}>{copied === 'h' ? 'نُسخ' : 'نسخ رابط المقدم لجهاز آخر'}</button>
         <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small></div></div>
+      {screens}
       <div className="teams">{(['A', 'B'] as const).map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>
         <ul>{v.players.filter((p) => p.team === t).map((p) => <li key={p.id} className={p.online ? '' : 'off'}>{p.name}<button className="link" aria-label={`إخراج ${p.name}`} onClick={() => act('kick', { id: p.id })}>إخراج</button></li>)}
           {!v.players.some((p) => p.team === t) && <li className="empty">{school ? 'يكفي زر الفريق عندك، والانضمام اختياري' : 'لم ينضم أحد بعد'}</li>}</ul></section>)}</div>
       <button className="big" onClick={() => act('start')}>ابدأ المباراة</button>
+      <button className="link" onClick={askClose}>إغلاق الغرفة والخروج</button>{dialog}
     </main>
   );
   const answering = v.phase === 'first' || v.phase === 'second', q = v.question, live = ['reading', 'buzz', 'first', 'second'].includes(v.phase);
   return (
-    <main className="play host"><Notices online={online} toast={toast} /><Score v={v} />
+    <main className="play host"><Party v={v} quiet /><Notices online={online} toast={toast} /><Score v={v} />
       <section className="console">
         <p className="status" role="status">{status(v)}</p>
         {v.paused ? <button className="big" onClick={() => act('resume')}>متابعة اللعب</button> : <>
@@ -55,12 +67,21 @@ export function Host({ code }: { code: string }) {
             {answering && <div className="pair"><button className="yes" onClick={() => act('judge', { ok: true })}>صحيح</button><button className="no" onClick={() => act('judge', { ok: false })}>خطأ</button></div>}
             {v.phase === 'reveal' && <button className="big" onClick={() => act('retry')}>سؤال جديد على الخلية</button>}
             {v.phase === 'roundWon' && <button className="big" onClick={() => act('nextRound')}>ابدأ الجولة {v.round + 1}</button>}
-            {v.phase === 'matchEnd' && <><Summary v={v} /><button className="big" onClick={() => act('start')}>مباراة جديدة بالفرق نفسها</button></>}
+            {v.phase === 'spot' && q && <div className="pair"><button className="yes" onClick={() => act('judge', { ok: true })}>صحيح</button><button className="no" onClick={() => act('judge', { ok: false })}>خطأ أو تخطٍّ</button></div>}
+            {v.phase === 'spot' && !q && <p className="hint">اضغط الحرف الذي يطلبه البطل، ليعبر من اليمين إلى اليسار.</p>}
+            {v.phase === 'spotEnd' && <Missed v={v} />}
+            {v.phase === 'matchEnd' && v.winner && <button className="big spotbtn" onClick={() => act('startSpot')}>دائرة الضوء: 60 ثانية للبطل</button>}
+            {(v.phase === 'matchEnd' || v.phase === 'spotEnd') && <><Summary v={v} /><button className="big" onClick={() => act('start')}>مباراة جديدة بالفرق نفسها</button><button onClick={askClose}>إغلاق الغرفة والخروج</button></>}
           </div></>}
         <div className="minor"><button disabled={!v.canUndo || v.paused} onClick={() => act('undo')}>تراجع</button>{live && !v.paused && <button onClick={() => act('swap')}>سؤال آخر</button>}
-          {!v.paused && v.phase !== 'matchEnd' && <button onClick={() => act('pause')}>إيقاف مؤقت</button>}<span>الكود <b dir="ltr">{code}</b></span></div>
+          {!v.paused && v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <button onClick={() => act('pause')}>إيقاف مؤقت</button>}<span>الكود <b dir="ltr">{code}</b></span></div>
+        {v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <div className="minor">
+          {v.phase !== 'roundWon' && v.phase !== 'spot' && <button className="danger" onClick={() => setAsk({ title: 'إنهاء الجولة؟', body: 'تُلغى الجولة الحالية بلا فائز، وتبقى نتيجة الجولات السابقة. تبدأ الجولة التالية بلوحة جديدة.', yes: 'أنهِ الجولة', run: () => void act('endRound') })}>إنهاء الجولة</button>}
+          <button className="danger" onClick={() => setAsk({ title: 'إنهاء اللعب؟', body: `تنتهي المباراة الآن وتظهر النتيجة: ${v.teamNames.A} ${v.wins.A}، ${v.teamNames.B} ${v.wins.B}.`, yes: 'أنهِ اللعب', run: () => void act('endMatch') })}>إنهاء اللعب</button></div>}
+        {dialog}
+        <details><summary>شاشات العرض</summary>{screens}</details>
       </section>
-      <Board v={v} onPick={v.phase === 'picking' && !v.paused ? (i) => act('pick', { cell: i }) : undefined} />
+      <Board v={v} onPick={(v.phase === 'picking' || (v.phase === 'spot' && v.cur === null)) && !v.paused ? (i) => act('pick', { cell: i }) : undefined} />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_SIZE, MIN_SIZE } from '../core/board';
 import { PRESETS, type Mode, type Settings } from '../core/game';
 import { call, store } from './net';
 import { go } from './main';
@@ -11,6 +12,7 @@ const MODES: { id: Mode; name: string; line: string }[] = [
 type Opt = [string | number | boolean, string];
 const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
   { k: 'bestOf', label: 'عدد الجولات (الأفضل من)', opts: [[1, '1'], [3, '3'], [5, '5'], [7, '7']] },
+  { k: 'size', label: 'حجم اللوحة (كلما كبرت طالت الجولة)', opts: Array.from({ length: MAX_SIZE - MIN_SIZE + 1 }, (_, i) => [MIN_SIZE + i, `${MIN_SIZE + i}×${MIN_SIZE + i}`] as Opt) },
   { k: 'firstSec', label: 'وقت الإجابة بالثواني', opts: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
   { k: 'secondSec', label: 'وقت الفريق الآخر بعد الخطأ', opts: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
   { k: 'audience', label: 'الأسئلة', opts: [['kids', 'للصغار'], ['adults', 'للكبار'], ['mixed', 'مختلطة']] },
@@ -46,6 +48,8 @@ export function Home() {
       <form className="join" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 5) go(`/play/${code.trim().toUpperCase()}`); else setErr('الكود من 5 خانات'); }}>
         <label htmlFor="code">عندك كود غرفة؟</label>
         <div><input id="code" dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button className="big">ادخل</button></div>
+        <p className="tvlinks">أو اعرض الغرفة على التلفاز: {([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) =>
+          <button key={p} type="button" className="link" onClick={() => (code.trim().length === 5 ? go(`/${p}/${code.trim().toUpperCase()}`) : setErr('اكتب الكود أولًا'))}>{n}</button>)}</p>
         {err && <p className="err" role="alert">{err}</p>}
       </form>
       <section><h2>قدّم مسابقة جديدة</h2><div className="modes">{MODES.map((m) => <button key={m.id} onClick={() => setS({ ...PRESETS[m.id] })}><b>{m.name}</b><span>{m.line}</span></button>)}</div></section>

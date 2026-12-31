@@ -1,14 +1,13 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/reem-kufi/600.css';
-import '@fontsource/reem-kufi/700.css';
+import '@fontsource/baloo-bhaijaan-2/500.css';
+import '@fontsource/baloo-bhaijaan-2/700.css';
 import './style.css';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Backdrop } from './Backdrop';
 import { Home } from './Home';
 import { Host } from './Host';
 import { Play } from './Play';
-import { Screen } from './Screen';
+import { Screen, type Kind } from './Screen';
 
 export const go = (p: string) => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); scrollTo(0, 0); };
 function App() {
@@ -17,7 +16,7 @@ function App() {
   const [, page, raw] = p.split('/'), code = (raw ?? '').toUpperCase();
   if (code && page === 'host') return <Host key={code} code={code} />;
   if (code && page === 'play') return <Play key={code} code={code} />;
-  if (code && page === 'screen') return <Screen key={code} code={code} />;
+  if (code && (page === 'screen' || page === 'board' || page === 'questions')) return <Screen key={code + page} code={code} kind={page as Kind} />;
   return <Home />;
 }
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<><Backdrop /><App /></>);

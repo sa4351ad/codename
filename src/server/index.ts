@@ -5,6 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
+import { MAX_SIZE, MIN_SIZE } from '../core/board';
 import { Game, GameError, type Player } from '../core/game';
 import { QUESTIONS } from '../core/questions';
 
@@ -12,7 +13,7 @@ const MAX_CONNECTIONS = 60, MAX_ROOMS = 500, IDLE_MS = 6 * 3600_000;
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 interface Room { code: string; hostToken: string; game: Game; tokens: Map<string, string>; timer?: NodeJS.Timeout; touched: number; autoPaused: boolean }
-interface Seat { room: Room; role: 'host' | 'player' | 'screen'; playerId: string | null }
+interface Seat { room: Room; role: 'host' | 'player' | 'screen'; playerId: string | null; questions?: boolean }
 
 const rooms = new Map<string, Room>();
 const seats = new Map<string, Seat>();
@@ -47,9 +48,9 @@ const hostOnline = (room: Room) => seatsOf(room).some(([, x]) => x.role === 'hos
 
 function broadcast(room: Room) {
   const now = Date.now(); room.touched = now;
-  const online = hostOnline(room), pub = room.game.view(false, now), full = room.game.view(true, now);
+  const online = hostOnline(room), pub = room.game.view(false, now), full = room.game.view(true, now), ques = room.game.view(false, now, true);
   for (const [id, seat] of seatsOf(room))
-    io.to(id).emit('state', { ...(seat.role === 'host' ? full : pub), code: room.code, hostOnline: online, you: { role: seat.role, id: seat.playerId } });
+    io.to(id).emit('state', { ...(seat.role === 'host' ? full : seat.questions ? ques : pub), code: room.code, hostOnline: online, you: { role: seat.role, id: seat.playerId } });
   clearTimeout(room.timer);
   const due = room.game.dueAt;
   if (due !== null) room.timer = setTimeout(() => { room.game.tick(Date.now()); broadcast(room); }, Math.max(0, due - now) + 5);
@@ -63,18 +64,29 @@ const sec = z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)])
 const settings = z.object({
   mode: z.enum(['family', 'friends', 'school']), bestOf: z.union([z.literal(1), z.literal(3), z.literal(5), z.literal(7)]),
   firstSec: sec, secondSec: sec, audience: z.enum(['kids', 'adults', 'mixed']), level: z.enum(['easy', 'medium', 'hard', 'mixed']),
-  numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
+  size: z.number().int().min(MIN_SIZE).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(),
 });
 const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name }).optional() });
 const joinSchema = z.object({ code, name: name.optional(), team: team.optional(), token: z.string().max(64).optional() });
 const action = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('pick'), cell: z.number().int().min(0).max(24) }),
+  z.object({ type: z.literal('pick'), cell: z.number().int().min(0).max(MAX_SIZE ** 2 - 1) }),
   z.object({ type: z.literal('buzz'), team: team.optional() }),
   z.object({ type: z.literal('team'), team }),
   z.object({ type: z.literal('judge'), ok: z.boolean() }),
+  z.object({ type: z.literal('react'), e: z.number().int().min(0).max(5) }),
   z.object({ type: z.literal('kick'), id: z.string().max(40) }),
-  z.object({ type: z.enum(['start', 'openBuzz', 'retry', 'swap', 'undo', 'pause', 'resume', 'nextRound']) }),
+  z.object({ type: z.enum(['start', 'openBuzz', 'retry', 'swap', 'undo', 'pause', 'resume', 'nextRound', 'endRound', 'endMatch', 'close', 'leave', 'startSpot']) }),
 ]);
+
+function removePlayer(room: Room, id: string, event: string) {
+  room.game.players = room.game.players.filter((p) => p.id !== id);
+  for (const [t, x] of room.tokens) if (x === id) room.tokens.delete(t);
+  for (const [sid, s] of seatsOf(room)) if (s.playerId === id) { io.to(sid).emit(event); seats.delete(sid); }
+}
+function closeRoom(room: Room) {
+  clearTimeout(room.timer); rooms.delete(room.code);
+  for (const [sid, s] of seatsOf(room)) { if (s.role !== 'host') io.to(sid).emit('closed'); seats.delete(sid); }
+}
 
 function act(seat: Seat, a: z.infer<typeof action>) {
   const { room, role, playerId } = seat, g = room.game, now = Date.now();
@@ -89,15 +101,20 @@ function act(seat: Seat, a: z.infer<typeof action>) {
     if (g.s.phase !== 'lobby') throw new GameError('لا يمكن تغيير الفريق أثناء اللعب');
     me.team = a.team; return;
   }
+  if (a.type === 'react') {
+    if (!me || g.settings.mode === 'school' || limited(`r:${me.id}`, 4, 4_000)) return;
+    for (const [sid, s] of seatsOf(room)) if (s.role === 'screen') io.to(sid).emit('react', { e: a.e, name: me.name });
+    return;
+  }
+  if (a.type === 'leave') return playerId ? removePlayer(room, playerId, 'left') : fail();
   if (role !== 'host') return fail();
   switch (a.type) {
     case 'judge': return g.judge(a.ok, now);
-    case 'kick': {
-      g.players = g.players.filter((p) => p.id !== a.id);
-      for (const [t, id] of room.tokens) if (id === a.id) room.tokens.delete(t);
-      for (const [sid, s] of seatsOf(room)) if (s.playerId === a.id) { io.to(sid).emit('kicked'); seats.delete(sid); }
-      return;
-    }
+    case 'kick': return removePlayer(room, a.id, 'kicked');
+    case 'endRound': return g.endRound();
+    case 'endMatch': return g.endMatch();
+    case 'startSpot': return g.startSpot(now);
+    case 'close': return closeRoom(room);
     case 'start': return g.start(now);
     case 'openBuzz': return g.openBuzz(now);
     case 'retry': return g.retry(now);
@@ -164,7 +181,7 @@ io.on('connection', (socket) => {
     if (room.autoPaused) { room.autoPaused = false; room.game.resume(Date.now()); }
     broadcast(room);
   });
-  on('watch', (d) => { const room = findRoom(z.object({ code }).parse(d).code); sit({ room, role: 'screen', playerId: null }); broadcast(room); });
+  on('watch', (d) => { const v = z.object({ code, questions: z.boolean().optional() }).parse(d), room = findRoom(v.code); sit({ room, role: 'screen', playerId: null, questions: v.questions }); broadcast(room); });
   on('join', (d) => {
     const v = joinSchema.parse(d), room = findRoom(v.code), g = room.game;
     const known = v.token ? room.tokens.get(v.token) : undefined;
@@ -183,7 +200,7 @@ io.on('connection', (socket) => {
   });
   on('act', (d) => {
     const seat = seats.get(socket.id); if (!seat) throw new GameError('انقطع اتصالك بالغرفة، حدّث الصفحة');
-    act(seat, action.parse(d)); broadcast(seat.room);
+    const a = action.parse(d); act(seat, a); if (a.type !== 'react' && rooms.has(seat.room.code)) broadcast(seat.room);
   });
   socket.on('disconnect', leave);
 });

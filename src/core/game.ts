@@ -1,4 +1,4 @@
-import { N, decisiveFor, other, winningPath, type Dir, type Owner, type Team } from './board';
+import { decisiveFor, other, winningPath, type Dir, type Owner, type Team } from './board';
 import { LETTERS } from './letters';
 import type { Audience, Question } from './questions';
 
@@ -6,28 +6,31 @@ export type Mode = 'family' | 'friends' | 'school';
 export interface Settings {
   mode: Mode; bestOf: 1 | 3 | 5 | 7; firstSec: number; secondSec: number;
   audience: Audience | 'mixed'; level: 'easy' | 'medium' | 'hard' | 'mixed';
-  numbered: number; golden: number;
+  /** عدد الصفوف والأعمدة */
+  size: number; numbered: number; golden: number;
   /** السماح بضغط الجرس أثناء قراءة السؤال */
   interrupt: boolean; showQuestion: boolean;
 }
 export const PRESETS: Record<Mode, Settings> = {
-  family: { mode: 'family', bestOf: 3, firstSec: 15, secondSec: 15, audience: 'mixed', level: 'mixed', numbered: 5, golden: 2, interrupt: true, showQuestion: true },
-  friends: { mode: 'friends', bestOf: 5, firstSec: 10, secondSec: 10, audience: 'adults', level: 'mixed', numbered: 9, golden: 3, interrupt: true, showQuestion: false },
-  school: { mode: 'school', bestOf: 1, firstSec: 20, secondSec: 20, audience: 'kids', level: 'mixed', numbered: 0, golden: 1, interrupt: false, showQuestion: true },
+  family: { mode: 'family', bestOf: 3, firstSec: 15, secondSec: 15, audience: 'mixed', level: 'mixed', size: 5, numbered: 5, golden: 2, interrupt: true, showQuestion: true },
+  friends: { mode: 'friends', bestOf: 5, firstSec: 10, secondSec: 10, audience: 'adults', level: 'mixed', size: 5, numbered: 9, golden: 3, interrupt: true, showQuestion: false },
+  school: { mode: 'school', bestOf: 1, firstSec: 20, secondSec: 20, audience: 'kids', level: 'mixed', size: 5, numbered: 0, golden: 1, interrupt: false, showQuestion: true },
 };
 
-export type Phase = 'lobby' | 'picking' | 'reading' | 'buzz' | 'first' | 'second' | 'reveal' | 'roundWon' | 'matchEnd';
+export type Phase = 'lobby' | 'picking' | 'reading' | 'buzz' | 'first' | 'second' | 'reveal' | 'roundWon' | 'matchEnd' | 'spot' | 'spotEnd';
+export interface FxEvent { n: number; kind: 'none' | 'right' | 'wrong' | 'round' | 'match' | 'spotRight' | 'spotWrong' | 'spotWin' | 'spotLose'; team: Team | null; gold: boolean; streak: number }
 export interface Player { id: string; name: string; team: Team; online: boolean; points: number; correct: number; buzzes: number }
-interface Cell { letter: string; num: number | null; hidden: boolean; golden: boolean; owner: Owner }
+interface Cell { letter: string; num: number | null; hidden: boolean; golden: boolean; owner: Owner; dead?: boolean }
 
 interface State {
   phase: Phase; round: number; dirs: Record<Team, Dir>; wins: Record<Team, number>; points: Record<Team, number>;
   cells: Cell[]; turn: Team; cur: number | null; q: Question | null;
   answering: Team | null; buzzedBy: string | null; deadline: number | null;
   path: number[] | null; winner: Team | null; last: { ok: boolean; team: Team; answer: string } | null;
+  fx: FxEvent; streak: { team: Team; n: number } | null; missed: { text: string; answer: string }[];
 }
 
-export const BUZZ_WINDOW = 20_000;
+export const BUZZ_WINDOW = 20_000, SPOT_TIME = 60_000;
 /** مهلة بعد بلوغ الصفر كي لا يُظلم من أجاب في اللحظة الأخيرة */
 export const GRACE = 1_500;
 
@@ -38,17 +41,20 @@ export class Game {
   s: State;
   players: Player[] = [];
   paused: { remaining: number | null } | null = null;
+  private used = new Set<string>();
+  private fxn = 0;
   teamNames: Record<Team, string> = { A: 'الأخضر', B: 'الأحمر' };
   private undoStack: { s: State; stats: Pick<Player, 'id' | 'points' | 'correct' | 'buzzes'>[] }[] = [];
-  private used = new Set<string>();
 
   constructor(public settings: Settings, private bank: Question[], private rnd: () => number = Math.random) {
     this.s = this.fresh();
   }
 
   private fresh(): State {
-    return { phase: 'lobby', round: 0, dirs: { A: 'v', B: 'h' }, wins: { A: 0, B: 0 }, points: { A: 0, B: 0 }, cells: [], turn: 'A', cur: null, q: null, answering: null, buzzedBy: null, deadline: null, path: null, winner: null, last: null };
+    return { phase: 'lobby', round: 0, dirs: { A: 'v', B: 'h' }, wins: { A: 0, B: 0 }, points: { A: 0, B: 0 }, cells: [], turn: 'A', cur: null, q: null, answering: null, buzzedBy: null, deadline: null, path: null, winner: null, last: null, fx: { n: this.fxn ?? 0, kind: 'none', team: null, gold: false, streak: 0 }, streak: null, missed: [] };
   }
+
+  private emit(kind: FxEvent['kind'], team: Team | null, gold = false) { this.s.fx = { n: ++this.fxn, kind, team, gold, streak: this.s.streak?.n ?? 0 }; }
 
   private shuffle<T>(a: T[]): T[] {
     const x = a.slice();
@@ -61,7 +67,7 @@ export class Game {
 
   // ---------- الجولات ----------
   start(now: number) {
-    need(this.s.phase === 'lobby' || this.s.phase === 'matchEnd', 'المباراة جارية');
+    need(!this.active, 'المباراة جارية');
     this.s = this.fresh();
     this.players.forEach((p) => { p.points = p.correct = p.buzzes = 0; });
     this.newRound(now);
@@ -73,18 +79,55 @@ export class Game {
     s.round++;
     // الاتجاه العمودي أسهل قليلًا على لوحة 5×5، فيتبدل كل جولة
     s.dirs = s.round % 2 === 1 ? { A: 'v', B: 'h' } : { A: 'h', B: 'v' };
-    const idx = this.shuffle([...Array(N * N).keys()]);
-    const numbered = idx.slice(0, this.settings.numbered).sort((a, b) => a - b);
-    const golden = new Set(this.shuffle(idx).slice(0, this.settings.golden));
-    const letters = this.shuffle(LETTERS);
+    const total = this.settings.size ** 2, idx = this.shuffle([...Array(total).keys()]);
+    const numbered = idx.slice(0, Math.min(this.settings.numbered, Math.floor(total * 0.36))).sort((a, b) => a - b);
+    const golden = new Set(this.shuffle(idx).slice(0, Math.min(this.settings.golden, Math.floor(total / 8))));
+    // اللوحات الكبيرة تحتاج أكثر من 28 حرفًا، فتتكرر الحروف بالتساوي
+    const letters: string[] = []; while (letters.length < total) letters.push(...this.shuffle(LETTERS));
     let k = 0;
-    s.cells = [...Array(N * N).keys()].map((i) => {
+    s.cells = [...Array(total).keys()].map((i) => {
       const n = numbered.indexOf(i);
       return { letter: n < 0 ? letters[k++]! : '', num: n < 0 ? null : n + 1, hidden: n >= 0, golden: golden.has(i), owner: null };
     });
-    Object.assign(s, { path: null, winner: null, last: null, answering: null, buzzedBy: null, deadline: null });
+    Object.assign(s, { path: null, winner: null, last: null, answering: null, buzzedBy: null, deadline: null, streak: null });
     this.undoStack = [];
-    this.open(Math.floor(this.rnd() * N * N), now);
+    this.open(Math.floor(this.rnd() * total), now);
+  }
+
+  private halt() {
+    this.snapshot(); this.paused = null;
+    Object.assign(this.s, { path: null, winner: null, last: null, answering: null, buzzedBy: null, deadline: null, cur: null, q: null });
+  }
+  /** المقدم ينهي الجولة: تُلغى بلا فائز وتبقى نتيجة الجولات السابقة */
+  endRound() { need(this.active && !['roundWon', 'spot'].includes(this.s.phase), 'لا توجد جولة جارية'); this.halt(); this.s.phase = 'roundWon'; }
+  /** المقدم ينهي المباراة: الفائز صاحب الجولات الأكثر، وإلا فتعادل */
+  endMatch() {
+    need(this.active, 'لا توجد مباراة جارية'); this.halt();
+    const { A, B } = this.s.wins; this.s.winner = A === B ? null : A > B ? 'A' : 'B'; this.s.phase = 'matchEnd';
+  }
+
+  // ---------- دائرة الضوء ----------
+  /** لاعب من الفريق البطل يعبر لوحة 4×4 وحده من اليمين إلى اليسار خلال 60 ثانية */
+  startSpot(now: number) {
+    const s = this.s; need(s.phase === 'matchEnd' && s.winner, 'دائرة الضوء للفريق الفائز بالمباراة');
+    const t = s.winner; this.undoStack = [];
+    s.dirs = t === 'A' ? { A: 'h', B: 'v' } : { A: 'v', B: 'h' };
+    s.cells = this.shuffle(LETTERS).slice(0, 16).map((letter) => ({ letter, num: null, hidden: false, golden: false, owner: null }));
+    Object.assign(s, { phase: 'spot', turn: t, cur: null, q: null, path: null, last: null, missed: [], deadline: now + SPOT_TIME, answering: null, buzzedBy: null });
+  }
+  private judgeSpot(ok: boolean) {
+    const s = this.s, c = s.cells[s.cur!]; need(c && s.q, 'اختر حرفًا أولًا'); this.snapshot();
+    if (ok) c.owner = s.turn; else { c.dead = true; s.missed.push({ text: s.q.text, answer: s.q.answer }); }
+    s.cur = null; s.q = null;
+    s.path = winningPath(this.owners, s.turn, 'h');
+    if (s.path) { s.points[s.turn] += 100; this.endSpot(true); return; }
+    // هل بقي طريق ممكن؟
+    if (!winningPath(s.cells.map((x) => (x.dead ? null : s.turn)), s.turn, 'h')) { this.endSpot(false); return; }
+    this.emit(ok ? 'spotRight' : 'spotWrong', s.turn);
+  }
+  private endSpot(won: boolean) {
+    const s = this.s; if (s.q) s.missed.push({ text: s.q.text, answer: s.q.answer });
+    s.cur = null; s.q = null; s.deadline = null; s.phase = 'spotEnd'; this.undoStack = []; this.emit(won ? 'spotWin' : 'spotLose', s.turn);
   }
 
   // ---------- السؤال ----------
@@ -124,9 +167,10 @@ export class Game {
 
   pick(i: number, now: number, team?: Team) {
     const s = this.s;
-    this.running(); need(s.phase === 'picking', 'ليس وقت الاختيار');
+    this.running(); need(s.phase === 'picking' || (s.phase === 'spot' && s.cur === null), 'ليس وقت الاختيار');
     need(!team || team === s.turn, 'الدور للفريق الآخر');
-    need(s.cells[i] && !s.cells[i].owner, 'الخلية محجوزة');
+    need(s.cells[i] && !s.cells[i].owner && !s.cells[i].dead, 'الخلية محجوزة');
+    if (s.phase === 'spot') { s.cur = i; s.q = this.draw(s.cells[i].letter); return; }
     this.snapshot(); s.last = null;
     this.open(i, now);
   }
@@ -146,10 +190,12 @@ export class Game {
   }
   judge(ok: boolean, now: number) {
     const s = this.s;
-    this.running(); need((s.phase === 'first' || s.phase === 'second') && s.answering, 'لا توجد إجابة للحكم عليها');
+    this.running(); if (s.phase === 'spot') return this.judgeSpot(ok);
+    need((s.phase === 'first' || s.phase === 'second') && s.answering, 'لا توجد إجابة للحكم عليها');
     this.snapshot();
     const team = s.answering;
     if (!ok) {
+      this.emit('wrong', team);
       if (s.phase === 'first') {
         s.phase = 'second'; s.answering = other(team); s.buzzedBy = null;
         s.deadline = now + this.settings.secondSec * 1000;
@@ -162,12 +208,14 @@ export class Game {
     s.points[team] += pts;
     const p = this.players.find((x) => x.id === s.buzzedBy); if (p) { p.points += pts; p.correct++; }
     s.last = { ok: true, team, answer: s.q!.answer };
+    s.streak = { team, n: s.streak?.team === team ? s.streak.n + 1 : 1 };
     s.turn = team; s.deadline = null; s.answering = null;
     s.path = winningPath(this.owners, team, s.dirs[team]);
     if (s.path) {
       s.winner = team; s.wins[team]++; s.points[team] += 30;
       s.phase = s.wins[team] >= this.winsNeeded ? 'matchEnd' : 'roundWon';
-    } else { s.phase = 'picking'; s.cur = null; s.q = null; }
+      this.emit(s.phase === 'matchEnd' ? 'match' : 'round', team);
+    } else { this.emit('right', team, c.golden); s.phase = 'picking'; s.cur = null; s.q = null; }
   }
   private reveal() {
     const s = this.s;
@@ -186,12 +234,13 @@ export class Game {
   tick(now: number): boolean {
     const s = this.s;
     if (this.paused || s.deadline === null) return false;
-    if (now < s.deadline + (s.phase === 'buzz' ? 0 : GRACE)) return false;
-    if (s.phase === 'buzz') { this.snapshot(); this.reveal(); } else this.judge(false, now);
+    if (now < s.deadline + (s.phase === 'buzz' || s.phase === 'spot' ? 0 : GRACE)) return false;
+    if (s.phase === 'spot') this.endSpot(false);
+    else if (s.phase === 'buzz') { this.snapshot(); this.reveal(); } else this.judge(false, now);
     return true;
   }
   get dueAt(): number | null {
-    return this.paused || this.s.deadline === null ? null : this.s.deadline + (this.s.phase === 'buzz' ? 0 : GRACE);
+    return this.paused || this.s.deadline === null ? null : this.s.deadline + (this.s.phase === 'buzz' || this.s.phase === 'spot' ? 0 : GRACE);
   }
 
   // ---------- تراجع وإيقاف ----------
@@ -201,11 +250,12 @@ export class Game {
   }
   undo() {
     const u = this.undoStack.pop(); need(u, 'لا يوجد ما يُتراجع عنه');
-    this.s = u.s; this.s.deadline = null; // بلا مؤقت كي يحكم المقدم بهدوء
+    const left = this.s.phase === 'spot' ? this.s.deadline : null; // عدّاد دائرة الضوء لا يتوقف
+    this.s = u.s; this.s.deadline = left; // بلا مؤقت كي يحكم المقدم بهدوء
     u.stats.forEach((st) => { const p = this.players.find((x) => x.id === st.id); if (p) Object.assign(p, st); });
   }
   private running() { need(!this.paused, 'اللعبة متوقفة مؤقتًا'); }
-  get active() { return !['lobby', 'matchEnd'].includes(this.s.phase); }
+  get active() { return !['lobby', 'matchEnd', 'spotEnd'].includes(this.s.phase); }
   pause(now: number) {
     if (this.paused || !this.active) return;
     this.paused = { remaining: this.s.deadline === null ? null : Math.max(0, this.s.deadline - now) };
@@ -217,25 +267,26 @@ export class Game {
   }
 
   // ---------- ما يراه كل دور ----------
-  view(isHost: boolean, now: number) {
-    const s = this.s, live = ['reading', 'buzz', 'first', 'second', 'reveal'].includes(s.phase);
+  view(isHost: boolean, now: number, questionScreen = false) {
+    const s = this.s, live = ['reading', 'buzz', 'first', 'second', 'reveal', 'spot'].includes(s.phase);
     const cur = live && s.cur !== null ? s.cells[s.cur]! : null;
     const done = ['reveal', 'roundWon', 'matchEnd'].includes(s.phase);
-    const showText = isHost || done || (this.settings.showQuestion && s.phase !== 'reading');
+    // شاشة الأسئلة تعرض النص دائمًا، ولا تعرض الإجابة قبل كشفها
+    const showText = isHost || done || questionScreen || (this.settings.showQuestion && s.phase !== 'reading');
     return {
       phase: s.phase, round: s.round, dirs: s.dirs, wins: s.wins, points: s.points, turn: s.turn, winsNeeded: this.winsNeeded,
       settings: this.settings, teamNames: this.teamNames, players: this.players, paused: !!this.paused,
-      answering: s.answering, buzzedBy: s.buzzedBy, path: s.path, winner: s.winner, last: s.last,
-      cells: s.cells.map((c, i) => ({ letter: c.hidden ? null : c.letter, num: c.num, owner: c.owner, golden: c.golden && (c.owner !== null || (live && i === s.cur)) })),
+      answering: s.answering, buzzedBy: s.buzzedBy, path: s.path, winner: s.winner, last: s.last, fx: s.fx, missed: s.phase === 'spotEnd' ? s.missed : [],
+      cells: s.cells.map((c, i) => ({ letter: c.hidden ? null : c.letter, num: c.num, owner: c.owner, dead: !!c.dead, golden: c.golden && (c.owner !== null || (live && i === s.cur)) })),
       cur: s.cur,
-      decisive: s.cur !== null && live ? decisiveFor(this.owners, s.cur, s.dirs) : [],
+      decisive: s.cur !== null && live ? decisiveFor(this.owners, s.cur, s.dirs).filter((t) => s.phase !== 'spot' || t === s.turn) : [],
       question: cur && s.q ? {
         letter: cur.letter, category: s.q.category,
         text: showText ? s.q.text : null,
         answer: isHost || done ? s.q.answer : null,
       } : null,
       remaining: this.paused ? this.paused.remaining : s.deadline === null ? null : Math.max(0, s.deadline - now),
-      total: s.phase === 'buzz' ? BUZZ_WINDOW : s.phase === 'second' ? this.settings.secondSec * 1000 : this.settings.firstSec * 1000,
+      total: s.phase === 'spot' ? SPOT_TIME : s.phase === 'buzz' ? BUZZ_WINDOW : s.phase === 'second' ? this.settings.secondSec * 1000 : this.settings.firstSec * 1000,
       canUndo: isHost && this.canUndo,
     };
   }
