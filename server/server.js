@@ -6,6 +6,8 @@ const GOOGLE=process.env.GOOGLE_CLIENT_ID||'',OWNER=db.key(process.env.OWNER_NAM
    A session opened with Google keeps a fingerprint of the address only when that address is on the list. */
 let KIDS=null;try{KIDS=JSON.parse(process.env.KIDS||'null')}catch{console.error('KIDS is not valid JSON')}
 const KIDSET=new Set((KIDS?.emails||[]).map(e=>db.sha('kid:'+String(e).toLowerCase()))),kidOf=e=>{const h=e?db.sha('kid:'+e):'';return KIDSET.has(h)?h:null},kidsFor=u=>u?.kid&&KIDSET.has(u.kid)?{girl:KIDS.girl,boy:KIDS.boy}:null;
+/* recorded encouragement that says the children's names: kept encrypted here, opened with the VOICE_KEY setting */
+let VOICE='{}';if(process.env.VOICE_KEY)try{const b=require('fs').readFileSync(process.env.VOICE_FILE||require('path').join(__dirname,'voice.bin')),d=crypto.createDecipheriv('aes-256-gcm',Buffer.from(process.env.VOICE_KEY,'hex'),b.subarray(0,12));d.setAuthTag(b.subarray(-16));VOICE=Buffer.concat([d.update(b.subarray(12,-16)),d.final()]).toString()}catch(e){console.error('voice',e.message)}
 const COUNT=2400,NEXT=+process.env.NEXT_MS||3400,GRACE=+process.env.GRACE_MS||120000;
 const clean=n=>typeof n==='string'?n.normalize('NFKC').replace(/[\p{C}<>]/gu,'').replace(/\s+/g,' ').trim().slice(0,14):'';
 const digits=s=>typeof s==='string'?s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)):'';
@@ -55,6 +57,7 @@ async function api(q,path,body){
   const u=await db.who(token);if(!u)return[401,{e:'سجّل الدخول من جديد.'}];
   if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,owner:isOwner(u),kids:kidsFor(u),...await db.me(u.id)}];
   if(path==='prizes')return[200,await db.prizes(u.id)];
+  if(path==='voice')return kidsFor(u)?[200,JSON.parse(VOICE)]:[404,{e:'غير موجود'}];
   if(path==='stats')return isOwner(u)?[200,await db.stats(today())]:[404,{e:'غير موجود'}];
   if(path==='logout'){await db.logout(token);return[200,{}]}
   if(path==='delete'){if(over('d'+u.id,6,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];return await db.remove(u,digits(body.pin),clean(body.pin))?[200,{}]:[401,{e:'لم يتطابق ما كتبته.'}]}
@@ -80,7 +83,7 @@ const srv=http.createServer((q,s)=>{
   const send=(c,d)=>{if(!s.headersSent){s.writeHead(c,h);s.end(d===undefined?'':JSON.stringify(d))}};
   if(q.method==='OPTIONS')return send(204);
   const m=/^\/api\/([a-z]+)$/.exec(q.url.split('?')[0]);if(!m)return send(q.url==='/'?200:404,{name:'ring-challenge'});
-  const reads=['health','me','top','daily','prizes','stats'].includes(m[1]);if(q.method!==(reads?'GET':'POST'))return send(405,{});
+  const reads=['health','me','top','daily','prizes','stats','voice'].includes(m[1]);if(q.method!==(reads?'GET':'POST'))return send(405,{});
   let b='';q.setEncoding('utf8');q.on('data',d=>{b+=d;if(b.length>20000)q.destroy()});
   q.on('end',async()=>{let body={};try{if(b)body=JSON.parse(b);if(!body||typeof body!=='object')throw 0}catch{return send(400,{e:'طلب غير صالح.'})}
     try{send(...await api(q,m[1],body))}catch(e){console.error(m[1],e.code||e.message);send(500,{e:'حدث خطأ في الخادم. حاول مرة أخرى.'})}});

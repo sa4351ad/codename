@@ -89,8 +89,8 @@ function distances([n,c,k,cap]){
 function deal(st){const d=distances(STAGES[st]),far=Math.min(STAGES[st][4],Math.max(...new Set(d.values()))),all=[...d].filter(x=>x[1]===far);return open(all[Math.floor(Math.random()*all.length)][0])}
 /* ---------- words: always kind ---------- */
 const SAY={
-  girl:{hi:['هيا نلعب يا %!','جاهزة يا %؟'],good:['أحسنتِ!','رائعة يا %!','ممتازة!','يا سلام!','شاطرة!'],help:['جرّبي هذه الحلقة','أنتِ قريبة جداً!','خطوة صغيرة وننجح!'],win:['فزتِ يا %! أنتِ نجمة!','بطلة يا %!','ما شاء الله عليكِ يا %!'],full:['لا مكان هنا، جرّبي عموداً آخر'],wait:'أنهيتِ! شجّعي %!',next:'لبستِ زياً جديداً!'},
-  boy:{hi:['هيا نلعب يا %!','جاهز يا %؟'],good:['أحسنت!','رائع يا %!','ممتاز!','يا سلام!','شاطر!'],help:['جرّب هذه الحلقة','أنت قريب جداً!','خطوة صغيرة وننجح!'],win:['فزت يا %! أنت نجم!','بطل يا %!','ما شاء الله عليك يا %!'],full:['لا مكان هنا، جرّب عموداً آخر'],wait:'أنهيت! شجّع %!',next:'لبست زياً جديداً!'}};
+  girl:{hi:['هيا نلعب يا %!','جاهزة يا %؟'],good:['أحسنتِ يا %!','أنتِ بطلة يا %!','عمل رائع يا %!','أنتِ شاطرة يا %!','ممتازة يا %!','يا سلام يا %!'],help:['جرّبي هذه الحلقة يا %','أنتِ قريبة يا %!','خطوة صغيرة يا %!'],win:['فزتِ يا %! أنتِ نجمة!','مبروك يا %!','ما شاء الله عليكِ يا %!'],full:['لا مكان هنا يا %'],wait:'أحسنتِ! شجّعي %!'},
+  boy:{hi:['هيا نلعب يا %!','جاهز يا %؟'],good:['أحسنت يا %!','بطل يا %!','عمل رائع يا %!','شاطر يا %!','ممتاز يا %!','يا سلام يا %!'],help:['جرّب هذه الحلقة يا %','أنت قريب يا %!','خطوة صغيرة يا %!'],win:['فزت يا %! أنت نجم!','مبروك يا %!','ما شاء الله عليك يا %!'],full:['لا مكان هنا يا %'],wait:'أحسنت! الآن شجّع %!'}};
 const RING=[['#ff7d86','#e2394d','#b41f36'],['#ffe27a','#ffbf1f','#d08a00'],['#7cc0ff','#2f86ea','#1a5cb0']];
 const MARK=[(x,y)=>P(`M${x} ${y+6}C${x-10} ${y-1} ${x-6} ${y-8} ${x} ${y-3}C${x+6} ${y-8} ${x+10} ${y-1} ${x} ${y+6}z`,'#fff'),(x,y)=>star(x,y,7.500,'#fff'),(x,y)=>C(x,y,5.500,'#fff')];
 const W=122,RH=44,BASE=276;
@@ -108,7 +108,8 @@ class Board{
     this.p.forEach((s,i)=>{const ok=s.length===STAGES[this.st][2]&&s.every(c=>c===s[0]);this.q[i].forEach(id=>this.els[id].classList.toggle('joy',ok))});
     this.s.querySelectorAll('[data-p]').forEach((g,i)=>g.setAttribute('aria-label',`عمود ${i+1}: `+(this.p[i].map(c=>['أحمر','أصفر','أزرق'][c]).join('، ')||'فارغ')))}
   put(id,x,y){this.els[id].style.transform=`translate(${x}px,${y}px)`}
-  at(e){const m=this.s.getScreenCTM();return m?[(e.clientX-m.e)/m.a,(e.clientY-m.f)/m.d]:[0,0]}
+  at(e){const q=this.s.getBoundingClientRect(),a=this.turn||0,dx=e.clientX-q.left-q.width/2,dy=e.clientY-q.top-q.height/2,side=Math.abs(a)===90,w=side?q.height:q.width,h=side?q.width:q.height,
+    [x,y]=a===180?[-dx,-dy]:a===90?[dy,-dx]:a===-90?[-dy,dx]:[dx,dy],W0=this.n*W+16,k=Math.min(w/W0,h/312);return[(x+w/2-(w-W0*k)/2)/k,(y+h/2-(h-312*k))/k]}
   pole(x){return Math.max(0,Math.min(this.n-1,Math.floor((x-8)/W)))}
   down(e){if(!this.on||this.drag)return;e.preventDefault();const [x,y]=this.at(e),i=this.pole(x);this.cb.touch();
     if(this.up<0&&this.q[i].length){this.pick(i);try{this.s.setPointerCapture(e.pointerId)}catch{}this.drag={i,x,y,far:false,id:this.q[i].at(-1),pid:e.pointerId}}else if(this.up>=0)this.drop(i)}
@@ -143,9 +144,16 @@ const CSS=`#kids{position:fixed;inset:0;z-index:20;overflow:hidden auto;backgrou
 @media(orientation:portrait),(max-height:480px){#kids .ktwo .seat{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);grid-template-rows:auto minmax(0,1fr)}#kids .ktwo .who1{order:0}#kids .ktwo .say{grid-column:1/-1}}
 @media(max-width:560px){#kids .kcard .doll{height:clamp(110px,28dvh,300px)}#kids .wear button{width:46px;height:46px}#kids .land{padding:8px}#kids .land svg{width:20px;height:20px}#kids .land div{gap:8px}#kids .land button{font-size:27px;aspect-ratio:1;border-radius:18px}}
 @media(max-height:480px){#kids .pg{gap:6px;padding-block:6px}#kids .kcard{grid-template-columns:auto 1fr;padding:4px}#kids .kcard>button{width:auto}#kids .kcard .doll{height:34dvh}#kids .mode div{height:40dvh}#kids h2{font-size:28px}#kids .go{min-height:50px;padding-block:4px}}
+/* face to face: each half is a box of its own, turned towards its player */
+#kids:is([data-face=kv],[data-face=kh]) :is(.play,.kend){display:grid;direction:ltr;position:fixed;inset:0;height:auto;min-height:0;gap:6px;padding:max(6px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));place-items:stretch;align-content:stretch}#kids:is([data-face=kv],[data-face=kh]) .seats{display:contents}
+#kids:is([data-face=kv],[data-face=kh]) .cell{container-type:size;position:relative;display:block}#kids:is([data-face=kv],[data-face=kh]) .cell>*{position:absolute;inset:0;direction:rtl}#kids[data-face=kv] .c0>*{transform:rotate(180deg)}#kids[data-face=kh] .cell>*{inset:50% auto auto 50%;width:100cqh;height:100cqw}#kids[data-face=kh] .c0>*{transform:translate(-50%,-50%) rotate(90deg)}#kids[data-face=kh] .c1>*{transform:translate(-50%,-50%) rotate(-90deg)}
+#kids[data-face=kv] :is(.play,.kend){grid-template:minmax(0,1fr) auto minmax(0,1fr)/minmax(0,1fr)}#kids[data-face=kh] :is(.play,.kend){grid-template:minmax(0,1fr)/minmax(0,1fr) auto minmax(0,1fr)}#kids[data-face=kv] .kend{grid-template-rows:1fr 1fr}#kids[data-face=kh] .kend{grid-template-columns:1fr 1fr}
+#kids:is([data-face=kv],[data-face=kh]) .c0{order:1}#kids:is([data-face=kv],[data-face=kh]) .kbar{order:2}#kids:is([data-face=kv],[data-face=kh]) .c1{order:3}#kids[data-face=kh] .kbar{flex-direction:column;height:auto;width:56px}#kids[data-face=kh] .kbar div{flex-direction:column}
+#kids:is([data-face=kv],[data-face=kh]) .seat{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);grid-template-rows:auto minmax(0,1fr)}#kids:is([data-face=kv],[data-face=kh]) .who1{order:0}#kids:is([data-face=kv],[data-face=kh]) .say{grid-column:1/-1;font-size:clamp(17px,7cqmin,30px);min-height:0;padding:3px 14px}
+#kids:is([data-face=kv],[data-face=kh]) .kend h2{font-size:clamp(28px,11cqmin,60px)}#kids:is([data-face=kv],[data-face=kh]) .kend .duo{height:min(40cqmin,300px)}#kids:is([data-face=kv],[data-face=kh]) .kend p{font-size:clamp(16px,6cqmin,28px);padding:3px 14px}#kids:is([data-face=kv],[data-face=kh]) .kend .go{font-size:clamp(22px,8cqmin,40px);min-height:48px;padding:4px 26px}#kids:is([data-face=kv],[data-face=kh]) .card1{gap:8px}#kids:is([data-face=kv],[data-face=kh]) .kend .btns{flex-wrap:nowrap}
 #kids .rg{transition:transform .26s cubic-bezier(.3,1.35,.5,1);pointer-events:none}#kids .held{transition:none}#kids .pole{transition:fill .2s}#kids .joy .mo{d:path("M-8 6Q0 18 8 6z");fill:#8e1f36}#kids .joy .ey{transform:scale(1.15)}#kids [hidden]{display:none!important}#kids .tip{pointer-events:none;transform:var(--a);animation:ktip 2s ease-in-out infinite}
 #kids .doll .all{transform-origin:100px 246px;animation:kbre 3s ease-in-out infinite}#kids .blink{transform-box:fill-box;transform-origin:center;animation:kbli 4.2s infinite}#kids .cheer .all,#kids .win .all{animation:kjump .55s ease-in-out 3}#kids .win .all{animation-iteration-count:infinite}#kids .wave .ar{transform-origin:126px 166px;animation:kwav .7s ease-in-out infinite}#kids .think .hd{transform-origin:100px 150px;transform:rotate(-5deg)}
-#kids .kend{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:clamp(8px,2dvh,20px);background:#5a3a8ad1;padding:16px;text-align:center}#kids .kend .duo{display:flex;justify-content:center;height:min(46dvh,430px)}#kids .kend .doll{height:100%;width:auto;max-width:46vw}#kids .kend .btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#kids .kend .go.b{background:#ffd76e}#kids .kend p{margin:0;background:#fff;border:4px solid ${INK};border-radius:22px;padding:6px 20px;font-size:clamp(19px,3.2dvh,30px)}#kids .cf{position:fixed;inset:0;pointer-events:none;overflow:hidden}#kids .cf i{position:absolute;top:-30px;width:16px;height:16px;border-radius:4px;animation:kfal 3s linear infinite}
+#kids .kend{position:fixed;inset:0;display:grid;place-items:center;align-content:center;background:#5a3a8ad1;padding:16px}#kids .card1{display:grid;place-items:center;align-content:center;gap:clamp(8px,2dvh,20px);text-align:center}#kids .cell{min-height:0;min-width:0;display:grid}#kids[data-face=""] .kend .c1,#kids:not([data-face]) .kend .c1{display:none}#kids .kend .duo{display:flex;justify-content:center;height:min(46dvh,430px)}#kids .kend .doll{height:100%;width:auto;max-width:46vw}#kids .kend .btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}#kids .kend .go.b{background:#ffd76e}#kids .kend p{margin:0;background:#fff;border:4px solid ${INK};border-radius:22px;padding:6px 20px;font-size:clamp(19px,3.2dvh,30px)}#kids .cf{position:fixed;inset:0;pointer-events:none;overflow:hidden}#kids .cf i{position:absolute;top:-30px;width:16px;height:16px;border-radius:4px;animation:kfal 3s linear infinite}
 @keyframes kpop{50%{transform:scale(1.07)}}@keyframes ktip{0%,15%{transform:var(--a)}60%,85%{transform:var(--b)}}@keyframes kbre{50%{transform:scaleY(1.018)}}@keyframes kbli{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}@keyframes kjump{50%{transform:translateY(-16px) scale(.98,1.04)}}@keyframes kwav{50%{transform:rotate(-14deg)}}@keyframes kfal{to{transform:translateY(112dvh) rotate(700deg)}}
 @media(prefers-reduced-motion:reduce){#kids *{animation:none!important;transition:none!important}#kids .tip{transform:var(--a)}}`;
 const cloud=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><circle r="26"/><circle cx="30" cy="-12" r="32"/><circle cx="64" r="26"/><rect x="-10" y="2" width="84" height="24" rx="12"/></g>`;
@@ -165,13 +173,20 @@ return function(h){
   const any=a=>{let x;do x=a[Math.floor(Math.random()*a.length)];while(a.length>1&&x===last);return last=x};
   /* spoken encouragement, for children who cannot read yet; uses the device's own Arabic voice when it has one */
   const voice=()=>window.speechSynthesis?.getVoices().find(v=>/^ar/i.test(v.lang));window.speechSynthesis?.getVoices();
-  const speak=(t,cut)=>{const v=voice();if(!talk||!h.loud()||!v)return;if(cut)speechSynthesis.cancel();else if(speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.pitch=1.25;u.rate=.92;speechSynthesis.speak(u)};
-  const tune=setInterval(()=>{if(h.tune()&&!window.speechSynthesis?.speaking){const n=TW[ni];if(n!=='-'){h.note(HZ[n],0,.5,.05,'sine');if(ni%4===0)h.note(HZ[n]/4,0,.7,.04)}}ni=(ni+1)%TW.length},520);
-  const quit=()=>{clear();clearInterval(tune);window.speechSynthesis?.cancel();root.remove();h.close()};
+  let clips={},now=null,next=null,turn=0;try{clips=JSON.parse(h.store.get('kidvoice','')||'{}')}catch{}
+  h.voice().then(v=>{clips=v;h.store.set('kidvoice',JSON.stringify(v))}).catch(()=>{});
+  const hush=()=>{turn++;next=null;const s=now;now=null;try{s?.stop?.()}catch{}window.speechSynthesis?.cancel()},talking=()=>!!now||!!window.speechSynthesis?.speaking;
+  /* one voice at a time; while it speaks, the newest line waits its turn so that both children hear their names */
+  const speak=(t,cut)=>{if(!talk||!h.loud())return;if(cut)hush();else if(talking()){next=t;return}
+    const id=++turn,after=()=>{if(id!==turn)return;now=null;const n=next;next=null;if(n)speak(n)};
+    if(clips[t]){now={};h.clip(clips[t]).then(b=>{if(id!==turn)return;if(!b)return after();now=h.say(b,after);root.dataset.said=(root.dataset.said||'')+'|'+t}).catch(after);return}
+    const v=voice();if(!v)return;const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.pitch=1.25;u.rate=.92;speechSynthesis.speak(u)};
+  const tune=setInterval(()=>{if(h.tune()&&!talking()){const n=TW[ni];if(n!=='-'){h.note(HZ[n],0,.5,.05,'sine');if(ni%4===0)h.note(HZ[n]/4,0,.7,.04)}}ni=(ni+1)%TW.length},520);
+  const quit=()=>{clear();clearInterval(tune);hush();for(const m of [flat,up])m.removeEventListener('change',face);root.remove();h.close()};
   const bar=(back,extra='')=>`<div class="kbar"><div><button class="rd" data-a="${back}" aria-label="${back==='quit'?'الخروج من طور الأطفال':'رجوع'}">${back==='quit'?ICO.home:ICO.back}</button>${extra}</div><button class="rd" data-a="talk" aria-label="صوت التشجيع" aria-pressed="${talk}">${talk?ICO.talk:ICO.mute}</button></div>`;
   const show=(c,html)=>{clear();root.innerHTML=SKY+`<div class="pg ${c}">${html}</div>`;root.scrollTop=0};
   const acts={quit,home,
-    talk(){talk=!talk;h.store.set('kidtalk',talk?'1':'0');if(!talk)window.speechSynthesis?.cancel();const b=$('[data-a=talk]');b.innerHTML=talk?ICO.talk:ICO.mute;b.setAttribute('aria-pressed',talk);if(talk)speak('هيا نلعب!',true)},
+    talk(){talk=!talk;h.store.set('kidtalk',talk?'1':'0');if(!talk)hush();const b=$('[data-a=talk]');b.innerHTML=talk?ICO.talk:ICO.mute;b.setAttribute('aria-pressed',talk);if(talk)speak('هيا نلعب معاً!',true)},
     solo(){twin=false;seats=[seats[0]];dress();speak('من سيلعب؟',true)},twin(){twin=true;seats=['girl','boy'];dress();speak('هيا نلعب معاً!',true)},
     dress,sel(b){if(twin)return;seats=[b.dataset.w];dress();speak(any(SAY[seats[0]].hi).replace('%',call(seats[0])),true)},
     wear(b){const w=b.dataset.w;sv[w].o=+b.dataset.o;save();if(!twin)seats=[w];h.sfx('color',4);dress()},swap(){seats.reverse();dress()},map,
@@ -186,22 +201,27 @@ return function(h){
     show('',bar('dress')+`<h2>اختر اللغز</h2><div class="lands">${LAND.map(([n,c],g)=>`<div class="land" style="background:${c}"><b>${n}</b><div>${[0,1,2,3].map(j=>{const i=g*4+j;return`<button data-a="stage" data-s="${i}" class="${i===now?'now':''}" aria-label="اللغز ${i+1}${got(i)?'، مكتمل':''}">${i+1}<svg viewBox="0 0 24 24" aria-hidden="true">${star(12,12,11,got(i)?'#ffbf1f':'#00000018',got(i)?`stroke="${INK}" stroke-width="1.800" stroke-linejoin="round"`:'')}</svg></button>`}).join('')}</div></div>`).join('')}</div>`)}
   function play(i){
     st=i;const p=deal(i);fin=seats.map(()=>false);
-    show('play',bar('map',`<button class="rd" data-a="again" aria-label="لغز جديد">${ICO.again}</button>`)+`<div class="seats ${twin?'ktwo':''}">${seats.map((w,k)=>`<div class="seat" data-k="${k}"><div class="say" role="status"></div><div class="who1"></div><div class="bd"></div></div>`).join('')}</div>`);
+    show('play',bar('map',`<button class="rd" data-a="again" aria-label="لغز جديد">${ICO.again}</button>`)+`<div class="seats ${twin?'ktwo':''}">${seats.map((w,k)=>`<div class="cell c${k}"><div class="seat" data-k="${k}"><div class="say" role="status"></div><div class="who1"></div><div class="bd"></div></div></div>`).join('')}</div>`);face();
     seats.forEach((w,k)=>{const S=root.querySelector(`[data-k="${k}"]`),D=$('.who1',S),T=$('.say',S);let back,n=0;
       const mood=(m,ms)=>{clearTimeout(back);D.innerHTML=doll(w,sv[w].o,m);if(ms)timers.push(back=setTimeout(()=>{if(!fin[k])D.innerHTML=doll(w,sv[w].o,'idle')},ms))},tell=(t,cut)=>{t=t.replace('%',call(w));T.textContent=t;speak(t,cut)};
-      mood('wave',2600);if(k===0||!twin)tell(any(SAY[w].hi),true);else T.textContent=any(SAY[w].hi).replace('%',call(w));
+      mood('wave',2600);if(k===0||!twin)tell(any(SAY[w].hi),true);else tell(any(SAY[w].hi));
       const b=new Board($('.bd',S),k,{sfx:h.sfx,touch(){},
         good(){n++;h.sfx('color',n%5);mood('cheer',1500);tell(any(SAY[w].good))},full(){h.sfx('fly');mood('think',2200);tell(SAY[w].full[0])},help(){mood('think',3000);tell(any(SAY[w].help))},
         win(){fin[k]=true;h.sfx('round');mood('win');if(fin.every(Boolean))later(end,twin?700:900);else tell(SAY[w].wait.replace('%',call(seats[1-k])),true)}});
-      b.load(i,p);bds.push(b)});
+      b.load(i,p);bds.push(b)});face()
   }
+  /* twins sit opposite each other: one above the other on an upright device, at the two ends of a device lying on its side;
+     a computer has one side, so there both stay upright */
+  const flat=matchMedia('(pointer:coarse)'),up=matchMedia('(orientation:portrait)');
+  function face(){const on=twin&&flat.matches,t=!on?'':up.matches?'kv':'kh',a=!on?[0,0]:up.matches?[180,0]:[90,-90];root.dataset.face=t;bds.forEach((b,k)=>b.turn=a[k])}
+  for(const m of [flat,up])m.addEventListener('change',face);
   function end(){
     const fresh=[];seats.forEach(w=>{const was=stars(w);sv[w].s[st]=1;const now=stars(w);for(let o=3;o<5;o++)if(was<NEED[o]&&now>=NEED[o])fresh.push([w,o])});
     for(let i=0;i<12;i++)for(const w of seats)sv[w].s[i]=sv[w].s[i]?1:0;fresh.forEach(([w,o])=>sv[w].o=o);save();
-    const line=twin?'أحسنتما! أنتما فريق رائع!':any(SAY[seats[0]].win).replace('%',call(seats[0])),gift=fresh.map(([w,o])=>`زي جديد: ${OUTFITS[w][o]}!`).join(' ');
-    const d=document.createElement('div');d.className='kend';d.innerHTML=`${h.calm?'':`<div class="cf">${Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#ff7d86','#ffd24a','#7cc0ff','#9be2b4','#c6a8ff'][i%5]};animation-delay:-${(Math.random()*3).toFixed(2)}s;animation-duration:${(2.4+Math.random()*1.8).toFixed(2)}s"></i>`).join('')}</div>`}<h2>${twin?'فزتما!':seats[0]==='girl'?'فزتِ!':'فزت!'}</h2><div class="duo">${seats.map(w=>doll(w,sv[w].o,'win')).join('')}</div><p role="status">${line}${gift?'<br>'+gift:''}</p><div class="btns"><button class="go" data-a="${st<11?'next':'again'}">${st<11?'التالي':'لغز جديد'}</button><button class="go b" data-a="map">الألغاز</button></div>`;
-    root.append(d);d.querySelector('.go').focus({preventScroll:true});h.sfx('champion');speak(line+' '+gift,true)}
-  home();speak('أهلاً! هيا نلعب!',true);
+    const line=twin?`أحسنتما يا ${call('girl')} ويا ${call('boy')}!`:any(SAY[seats[0]].win).replace('%',call(seats[0])),gift=fresh.map(([w,o])=>`زي جديد: ${OUTFITS[w][o]}!`).join(' ');
+    const d=document.createElement('div');d.className='kend';d.innerHTML=`${h.calm?'':`<div class="cf">${Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#ff7d86','#ffd24a','#7cc0ff','#9be2b4','#c6a8ff'][i%5]};animation-delay:-${(Math.random()*3).toFixed(2)}s;animation-duration:${(2.4+Math.random()*1.8).toFixed(2)}s"></i>`).join('')}</div>`}${(twin?[0,1]:[0]).map(k=>`<div class="cell c${k}"><div class="card1"><h2>${twin?'فزتما!':seats[0]==='girl'?'فزتِ!':'فزت!'}</h2><div class="duo">${seats.map(w=>doll(w,sv[w].o,'win')).join('')}</div><p role="status">${line}${gift?'<br>'+gift:''}</p><div class="btns"><button class="go" data-a="${st<11?'next':'again'}">${st<11?'التالي':'لغز جديد'}</button><button class="go b" data-a="map">الألغاز</button></div></div></div>`).join('')}`;
+    root.append(d);d.querySelector('.go').focus({preventScroll:true});h.sfx('champion');later(()=>{speak(line,true);if(gift)speak('زي جديد!')},500)}
+  home();speak('هيا نلعب معاً!',true);
   root.kids={get boards(){return bds},play,doll,save:sv,distances,STAGES,deal,done,say:SAY};
 };
 })();
