@@ -53,3 +53,7 @@ npm start
 ## الحقوق
 
 [من وحي سعد بن إبراهيم inspired by Saad Ibrahim](mailto:me@saadibrahim.sa)
+
+## تطبيق أندرويد
+المصدر في `android/`، وواجهته في `src/client/app/`. الواجهة كلها داخل التطبيق، وتتصل بالخادم للغرف فقط.
+للبناء: `npm run build` ثم `KEYSTORE=... KEYPASS=... android/build.sh`. لكل إصدار جديد زد `versionCode` في `android/AndroidManifest.xml`، ووقّعه بالمفتاح نفسه. المفتاح لا يُرفع إلى GitHub.

@@ -36,17 +36,21 @@ let draft: Draft | null = null;
 const opened = () => (history.state as { setup?: Mode } | null)?.setup ?? null;
 const draftFor = (m: Mode) => (draft?.s.mode === m ? draft : { s: { ...PRESETS[m] }, look: draft?.look ?? defaultStyle() });
 
-export function Home() {
-  const [mode, setMode] = useState(opened), last = useRef(mode);
+/** الإعداد خطوة في سجل المتصفح، فزر الرجوع يعيد إلى ما قبله ولا يُخرج من الموقع */
+export function useSetup() {
+  const [mode, setMode] = useState(opened);
   useEffect(() => { const f = () => setMode(opened()); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
+  const open = (m: Mode) => { history.pushState({ setup: m }, '', location.pathname); setMode(m); scrollTo(0, 0); };
+  return [mode && <Setup key={mode} mode={mode} />, open, mode] as const;
+}
+export function Home() {
+  const [setup, open, mode] = useSetup(), last = useRef(mode);
   useEffect(() => {
     if (mode) scrollTo(0, 0);
     else if (last.current) document.querySelector<HTMLElement>(`#start [data-mode=${last.current}]`)?.focus();
     last.current = mode;
   }, [mode]);
-  // الإعداد خطوة في سجل المتصفح، فزر الرجوع يعيد إلى الصفحة الرئيسية ولا يُخرج من الموقع
-  if (!mode) return <Landing onMode={(m) => { history.pushState({ setup: m }, '', location.pathname); setMode(m); }} />;
-  return <Setup key={mode} mode={mode} />;
+  return setup ?? <Landing onMode={open} />;
 }
 
 function Setup({ mode }: { mode: Mode }) {

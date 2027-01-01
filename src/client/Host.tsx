@@ -6,7 +6,9 @@ import { store, useRoom, useWakeLock } from './net';
 import { go } from './main';
 import { link } from './paths';
 import { Party } from './Party';
-import { Confirm, Letter, Missed, Swatches, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
+import { MenuButton } from './app/App';
+import { forget, isApp, remember } from './app/native';
+import { Confirm, Connecting, Letter, Missed, Swatches, type Ask, Mark, Notices, Score, Summary, Timer, status } from './ui';
 
 export function useQr(url: string) { const [q, set] = useState(''); useEffect(() => { void QRCode.toDataURL(url, { margin: 1, width: 480, color: { dark: '#1d2b5c', light: '#ffffff' } }).then(set); }, [url]); return q; }
 
@@ -20,18 +22,18 @@ export function Host({ code }: { code: string }) {
   const [peek, setPeek] = useState(false); const [copied, setCopied] = useState('');
   const join = location.origin + link('play', code), qr = useQr(join);
   useWakeLock();
-  const inside = !!v; useEffect(() => { if (inside) store.set('room', `host:${code}`); }, [inside, code]);
+  const inside = !!v; useEffect(() => { if (inside) { store.set('room', `host:${code}`); remember('hs', code); } }, [inside, code]);
   const qText = v?.question?.text;
   useEffect(() => setPeek(false), [qText]);
   if (error) return <main className="page narrow"><h1>تعذر فتح الغرفة</h1><p>{error}</p><a className="big" href="/">الصفحة الرئيسية</a></main>;
-  if (!v) return <main className="page narrow"><p>جارٍ الاتصال…</p></main>;
+  if (!v) return <Connecting />;
   const copy = async (k: string, t: string) => { try { await navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(''), 1500); } catch { window.prompt('انسخ الرابط', t); } };
   const school = v.settings.mode === 'school', hide = school && !peek;
 
   const screens = <><p className="rule">على التلفاز: افتح عنوان الشاشة التي تريدها، واكتب الكود مرة واحدة.</p><div className="screens">{(['screen', 'board', 'questions'] as const).map((p) => [p, SCREENS[p].title] as const).map(([p, n]) => <div key={p}><a href={link(p, code)} target="_blank" rel="noreferrer"><b>{n}</b><span dir="ltr">{location.host}{link(p)}</span></a>
     <button onClick={() => copy(p, location.origin + link(p, code))} aria-label={`نسخ رابط ${n}`}>{copied === p ? 'نُسخ' : 'نسخ'}</button></div>)}</div></>;
 
-  const leave = async () => { if (await act('close')) { store.del(`host:${code}`); store.del('room'); go('/'); } };
+  const leave = async () => { if (await act('close')) { store.del(`host:${code}`); store.del('room'); forget(); go('/'); } };
   const askClose = () => setAsk({ title: 'إغلاق الغرفة والخروج؟', body: 'يخرج جميع اللاعبين ولا يعود الكود صالحًا.', yes: 'أغلق الغرفة', run: () => void leave() });
   const dialog = <Confirm ask={ask} onClose={() => setAsk(null)} />;
 
@@ -40,7 +42,7 @@ export function Host({ code }: { code: string }) {
       <div className="invite"><img src={qr} alt="رمز الانضمام" /><div><p>كود الغرفة</p><strong className="code" dir="ltr">{code}</strong>
         <button onClick={() => copy('j', join)}>{copied === 'j' ? 'نُسخ' : 'نسخ رابط اللاعبين'}</button>
         <button onClick={() => copy('h', `${location.origin}${link('host', code)}#${token}`)}>{copied === 'h' ? 'نُسخ' : 'نسخ رابط المقدم لجهاز آخر'}</button>
-        <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small></div></div>
+        <small>رابط المقدم يكشف الإجابات، فلا ترسله للاعبين.</small>{isApp && <MenuButton />}</div></div>
       {screens}
       <div className="teams">{v.teams.map((t) => <section key={t} className={`t${t}`}><h2><Mark t={t} />{v.teamNames[t]}</h2>
         <Swatches t={t} colors={v.teamColors} teams={v.teams} onPick={(c) => act('color', { team: t, color: c })} />
@@ -78,7 +80,7 @@ export function Host({ code }: { code: string }) {
             {(v.phase === 'matchEnd' || v.phase === 'spotEnd') && <><Summary v={v} /><button className="big" onClick={() => act('start')}>مباراة جديدة بالفرق نفسها</button><button onClick={askClose}>إغلاق الغرفة والخروج</button></>}
           </div></>}
         <div className="minor"><button disabled={!v.canUndo || v.paused} onClick={() => act('undo')}>تراجع</button>{live && !v.paused && <button onClick={() => act('swap')}>سؤال آخر</button>}
-          {!v.paused && v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <button onClick={() => act('pause')}>إيقاف مؤقت</button>}<span>الكود <b dir="ltr">{code}</b></span></div>
+          {!v.paused && v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <button onClick={() => act('pause')}>إيقاف مؤقت</button>}<span>الكود <b dir="ltr">{code}</b></span>{isApp && <MenuButton />}</div>
         {v.phase !== 'matchEnd' && v.phase !== 'spotEnd' && <div className="minor">
           {v.phase !== 'roundWon' && v.phase !== 'spot' && <button className="danger" onClick={() => setAsk({ title: 'إنهاء الجولة؟', body: 'تُلغى الجولة الحالية بلا فائز، وتبقى نتيجة الجولات السابقة. تبدأ الجولة التالية بلوحة جديدة.', yes: 'أنهِ الجولة', run: () => void act('endRound') })}>إنهاء الجولة</button>}
           <button className="danger" onClick={() => setAsk({ title: 'إنهاء اللعب؟', body: `تنتهي المباراة الآن وتظهر النتيجة: ${v.teams.map((t) => `${v.teamNames[t]} ${v.wins[t]}`).join('، ')}.`, yes: 'أنهِ اللعب', run: () => void act('endMatch') })}>إنهاء اللعب</button></div>}

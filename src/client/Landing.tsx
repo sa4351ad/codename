@@ -79,7 +79,7 @@ function Join({ id }: { id: string }) {
   };
   return <form className="lp-join" onSubmit={submit}><label htmlFor={id}>عندك كود غرفة؟</label><div><input id={id} dir="ltr" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!err} aria-describedby={`${id}-m`} value={code} onChange={(e) => type(e.target.value)} /><button aria-disabled={!!wait}>ادخل</button></div><p id={`${id}-m`} className={err ? 'err' : ''} role="status">{err || wait}</p></form>;
 }
-const Modes = ({ onMode }: { onMode: (m: Mode) => void }) => <div className="lp-modes">{MODES.map((m) => <button key={m.id} type="button" data-mode={m.id} onClick={() => onMode(m.id)}><b>{m.name}</b><span>{m.line}</span></button>)}</div>;
+export const Modes = ({ onMode }: { onMode: (m: Mode) => void }) => <div className="lp-modes">{MODES.map((m) => <button key={m.id} type="button" data-mode={m.id} onClick={() => onMode(m.id)}><b>{m.name}</b><span>{m.line}</span></button>)}</div>;
 
 /** من خرج من غرفته بزر الرجوع أو أغلق الصفحة يجد طريقه إليها */
 function Resume() {

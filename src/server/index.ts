@@ -22,6 +22,8 @@ const seats = new Map<string, Seat>();
 const app = express();
 app.disable('x-powered-by');
 app.get('/healthz', (_q, r) => { r.json({ ok: true, rooms: rooms.size }); });
+/** يثبت لأندرويد أن روابط الموقع تخص التطبيق، فتُفتح فيه مباشرة */
+app.get('/.well-known/assetlinks.json', (_q, r) => { r.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'co.huroof.classic', sha256_cert_fingerprints: ['3F:58:A2:17:4E:C7:45:A6:45:1B:71:8E:BA:4E:88:1A:4F:1E:82:E4:0B:66:49:34:C2:8B:3B:09:F0:53:16:78'] } }]); });
 const dist = path.resolve('dist/client');
 if (existsSync(dist)) {
   app.use(express.static(dist, { index: false }));

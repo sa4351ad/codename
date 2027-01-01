@@ -3,10 +3,12 @@ import { Board } from './Board';
 import { SCREENS } from './Connect';
 import { useQr } from './Host';
 import { useCountdown, useRoom, useWakeLock, type View } from './net';
-import { link } from './paths';
+import { link, PATH } from './paths';
 import { mood, play, setMusic, setSound, soundState, type Mood } from './sound';
 import { Floaters, Party } from './Party';
-import { Letter, Missed, Mark, Notices, Score, Summary, Timer, status } from './ui';
+import { MenuButton } from './app/App';
+import { getPrefs, isApp, remember, setPrefs } from './app/native';
+import { Connecting, Letter, Missed, Mark, Notices, Score, Summary, Timer, status } from './ui';
 
 export type Kind = 'screen' | 'board' | 'questions';
 function moodOf(v: View): Mood {
@@ -33,12 +35,12 @@ function useShow(v: View | null) {
   }, [phase]);
   useEffect(() => { if (sec && sec <= 5 && (phase === 'first' || phase === 'second' || phase === 'spot')) play('tick'); }, [sec, phase]);
   const m = v ? moodOf(v) : 'off'; useEffect(() => mood(m), [m]);
-  useEffect(() => () => { mood('off'); setSound(false); }, []);
+  useEffect(() => { if (isApp) setSound(getPrefs().sound); return () => { mood('off'); setSound(false); }; }, []);
 }
 function FullButton() {
   const [full, set] = useState(!!document.fullscreenElement);
   useEffect(() => { const f = () => set(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
-  if (!document.fullscreenEnabled) return null;
+  if (isApp || !document.fullscreenEnabled) return null;
   return <button aria-pressed={full} onClick={() => void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>{full ? 'تصغير' : 'ملء الشاشة'}</button>;
 }
 /** أزرار اللوحة تختفي بعد ثوانٍ كي لا تغطي حرفًا، وتعود عند اللمس أو الفأرة أو الريموت */
@@ -51,17 +53,18 @@ function useAwake() {
   return awake;
 }
 function SoundButtons() {
-  const [on, setOn] = useState(() => soundState().on), [mus, setMus] = useState(() => soundState().music);
-  return <div className="sound"><button aria-pressed={on} onClick={() => { setSound(!on); setOn(!on); }}>{on ? 'كتم الصوت' : 'تشغيل الصوت'}</button>
-    {on && <button aria-pressed={mus} onClick={() => { setMusic(!mus); setMus(!mus); }}>{mus ? 'إيقاف الموسيقى' : 'تشغيل الموسيقى'}</button>}<FullButton /></div>;
+  const [on, setOn] = useState(() => (isApp ? getPrefs().sound : soundState().on)), [mus, setMus] = useState(() => soundState().music);
+  return <div className="sound"><button aria-pressed={on} onClick={() => { setSound(!on); setOn(!on); if (isApp) setPrefs({ sound: !on }); }}>{on ? 'كتم الصوت' : 'تشغيل الصوت'}</button>
+    {on && !isApp && <button aria-pressed={mus} onClick={() => { setMusic(!mus); setMus(!mus); if (isApp) setPrefs({ music: !mus }); }}>{mus ? 'إيقاف الموسيقى' : 'تشغيل الموسيقى'}</button>}<FullButton />{isApp && <MenuButton />}</div>;
 }
 
 export function Screen({ code, kind }: { code: string; kind: Kind }) {
   const hello = useMemo(() => ({ event: 'watch', data: { code, questions: kind === 'questions' } }), [code, kind]);
   const { view: v, error, online, toast } = useRoom(hello), qr = useQr(location.origin + link('play', code));
+  const inside = !!v; useEffect(() => { if (inside) remember(PATH[kind], code); }, [inside, kind, code]);
   useWakeLock(); useShow(v); const awake = useAwake();
   if (error) return <main className="page narrow"><h1>{SCREENS[kind].title}</h1><p>{error}</p><a className="big" href={link(kind)}>اكتب كود لعبة أخرى</a></main>;
-  if (!v) return <main className="page narrow"><p>جارٍ الاتصال…</p></main>;
+  if (!v) return <Connecting />;
   const sound = <SoundButtons key="sound" />, notices = <><Notices online={online} toast={toast} /><Party key="party" v={v} /><Floaters /></>;
   if (v.phase === 'lobby') return (
     <main className="tvlobby">{notices}{sound}

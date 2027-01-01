@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Backdrop } from './Backdrop';
 import { Connect } from './Connect';
-import { Home } from './Home';
+import { AppHome, AppHost, Shell, startApp } from './app/App';
+import { isApp } from './app/native';
+import { Home, useSetup } from './Home';
 import { Host } from './Host';
 import { Play } from './Play';
 import { cleanCode, pageOf } from './paths';
@@ -20,6 +22,9 @@ function App() {
   if (code && page === 'host') return <Host key={code} code={code} />;
   if (code && page === 'play') return <Play key={code} code={code} />;
   if (page === 'screen' || page === 'board' || page === 'questions') return code ? <Screen key={code + page} code={code} kind={page} /> : <Connect key={page} kind={page} />;
+  if (isApp) return page === 'play' ? <Connect key="play" kind="play" /> : page === 'host' ? <HostStart /> : <AppHome />;
   return <Home />;
 }
-createRoot(document.getElementById('root')!).render(<><Backdrop /><App /></>);
+function HostStart() { const [setup, open] = useSetup(); return setup ?? <AppHost onMode={open} />; }
+if (isApp) startApp();
+createRoot(document.getElementById('root')!).render(<><Backdrop /><App />{isApp && <Shell />}</>);

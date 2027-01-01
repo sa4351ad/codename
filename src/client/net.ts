@@ -3,17 +3,31 @@ import { io, type Socket } from 'socket.io-client';
 import { TEAMS, type Team } from '../core/board';
 import { COLORS, type Color } from '../core/colors';
 import type { RoomView } from '../core/protocol';
+import { app, forget, isApp } from './app/native';
 
 export function paint(c: Record<Team, Color>) { TEAMS.forEach((t) => document.documentElement.style.setProperty(`--${t}`, COLORS[c[t]].hex)); }
 
-export const store = {
-  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* وضع خاص */ } },
-  del(k: string) { try { localStorage.removeItem(k); } catch { /* */ } },
-};
+export { store } from './store';
 let socket: Socket | null = null;
-export const sock = () => (socket ??= io());
-const OFFLINE = 'تعذر الاتصال. تأكدوا من الإنترنت ثم حاولوا مرة أخرى';
+/** الموقع يتصل بعنوانه. والتطبيق يجرّب العنوانين بالتناوب، فقد يتعثر النطاق على بعض الشبكات */
+const SERVERS = isApp ? (app.servers?.() ?? 'https://7c.7sa.co,https://huroof-classic.onrender.com').split(',') : [];
+function connect() {
+  if (!isApp) return io();
+  const s = io(SERVERS[0]!, { transports: ['websocket'], reconnectionDelay: 500, reconnectionDelayMax: 3000 }); let n = 0;
+  s.io.on('reconnect_error', () => { (s.io as unknown as { uri: string }).uri = SERVERS[++n % SERVERS.length]!; });
+  s.io.on('error', () => { (s.io as unknown as { uri: string }).uri = SERVERS[++n % SERVERS.length]!; });
+  return s;
+}
+export const sock = () => (socket ??= connect());
+/** عادت الشبكة أو عاد التطبيق من الخلفية: نتأكد من الاتصال فورًا بدل انتظار المهلة */
+export function poke() {
+  const s = socket; if (!s) return;
+  if (!s.connected) { s.disconnect(); s.connect(); return; }
+  const code = location.pathname.split('/')[2]; if (code) s.timeout(2500).emit('check', { code }, (e: unknown) => { if (e && s.connected) s.io.engine.close(); });
+}
+/** انقطعت الشبكة كلها: تظهر الرسالة حالًا */
+export function drop() { if (socket?.connected) socket.io.engine.close(); }
+const BUSY = 'تمهّل قليلًا', OFFLINE = 'تعذر الاتصال. تأكدوا من الإنترنت ثم حاولوا مرة أخرى';
 export function call(event: string, data: unknown): Promise<{ ok: boolean; error?: string; [k: string]: unknown }> {
   return new Promise((res) => sock().timeout(6000).emit(event, data, (err: unknown, r: never) => res(err ? { ok: false, error: OFFLINE } : r)));
 }
@@ -41,14 +55,20 @@ export function useRoom(hello: { event: string; data: unknown } | null) {
   useEffect(() => {
     if (!hello) return;
     const s = sock();
-    const enter = async () => { setOnline(true); const r = await call(hello.event, hello.data); setError(r.ok ? '' : r.error ?? ''); };
+    let again: ReturnType<typeof setTimeout> | undefined, off = false;
+    // تأخر الرد ليس رفضًا: نعيد المحاولة ولا نمسح مكان اللاعب
+    const enter = async () => {
+      clearTimeout(again); const r = await call(hello.event, hello.data); if (off) return;
+      if (!r.ok && (r.error === OFFLINE || r.error === BUSY)) { setOnline(false); again = setTimeout(() => { if (s.connected) void enter(); }, 1500); return; }
+      setOnline(true); setError(r.ok ? '' : r.error ?? ''); if (!r.ok) forget();
+    };
     const state = (v: RoomView) => { paint(v.teamColors); setView({ ...v, endsAt: v.remaining === null || v.paused ? null : performance.now() + v.remaining }); };
     const down = () => setOnline(false);
-    const kicked = () => { setView(null); setError('أخرجك المقدم من الغرفة'); };
-    const closed = () => { setView(null); setError('أغلق المقدم الغرفة. شكرًا للعبكم!'); };
+    const kicked = () => { setView(null); forget(); setError('أخرجك المقدم من الغرفة'); };
+    const closed = () => { setView(null); forget(); setError('أغلق المقدم الغرفة. شكرًا للعبكم!'); };
     s.on('connect', enter); s.on('state', state); s.on('disconnect', down); s.on('kicked', kicked); s.on('closed', closed);
     if (s.connected) void enter();
-    return () => { s.off('connect', enter); s.off('state', state); s.off('disconnect', down); s.off('kicked', kicked); s.off('closed', closed); };
+    return () => { off = true; clearTimeout(again); s.off('connect', enter); s.off('state', state); s.off('disconnect', down); s.off('kicked', kicked); s.off('closed', closed); };
     // eslint-disable-next-line
   }, [key]);
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);

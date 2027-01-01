@@ -1,9 +1,16 @@
-import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Team } from '../core/board';
 import { COLOR_IDS, COLORS, type Color } from '../core/colors';
 import { useInk } from './ink';
+import { MenuButton } from './app/App';
+import { isApp } from './app/native';
 import { useCountdown, type View } from './net';
 
+/** شاشة الانتظار، وتوضح السبب إن طالت */
+export function Connecting() {
+  const [slow, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 4000); return () => clearTimeout(t); }, []);
+  return <main className="page narrow"><p role="status">{slow ? 'ما زلنا نحاول الاتصال. قد يستيقظ الخادم من خموله خلال دقيقة…' : 'جارٍ الاتصال…'}</p>{isApp && <MenuButton />}</main>;
+}
 export function Letter({ ch }: { ch: string }) {
   const ink = useInk();
   return <svg className="qletter" viewBox="0 0 100 100" role="img" aria-label={`حرف ${ch}`}><text x="50" y="50" dy={`${ink(ch).toFixed(3)}em`}>{ch}</text></svg>;
@@ -68,7 +75,7 @@ export function Confirm({ ask, onClose }: { ask: Ask | null; onClose: () => void
     <div className="pair"><button autoFocus className="big" onClick={onClose}>متابعة اللعب</button><button className="danger" onClick={() => { ask.run(); onClose(); }}>{ask.yes}</button></div></>}</dialog>;
 }
 export function Notices({ online, toast }: { online: boolean; toast: string }) {
-  return <>{!online && <div className="offline" role="status">انقطع الاتصال، نعيد المحاولة…</div>}{toast && <div className="toast" role="alert">{toast}</div>}</>;
+  return <>{!online && <div className="offline" role="status">انقطع الاتصال، نعيد المحاولة… مكانك محفوظ</div>}{toast && <div className="toast" role="alert">{toast}</div>}</>;
 }
 export function Summary({ v }: { v: View }) {
   const top = v.players.slice().sort((a, b) => b.points - a.points || b.correct - a.correct).slice(0, 5);
