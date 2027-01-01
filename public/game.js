@@ -419,13 +419,15 @@ function keep(){if(!me)return;const g=G;api('match',{mode:g.m,level:g.l,target:g
 /* the private children's mode: the server says who may open it; its code loads only then */
 let kids=null,kidsOn=false;const kidSet=k=>{kids=k&&k.girl&&k.boy?k:null;store.set('kids',kids?JSON.stringify(kids):'');if(!kids)store.set('kidvoice','');$('kidb').hidden=!kids},know=d=>{me={name:d.name};kidSet(d.kids)};
 if(tok)try{kidSet(JSON.parse(store.get('kids','')||'null'))}catch{}
-$('kidb').onclick=async()=>{
-  if(!window.KidsMode)try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='kids.js';s.onload=ok;s.onerror=no;document.head.append(s)})}catch{$('kidt').textContent='تعذّر الفتح. تأكد من الإنترنت.';return}
+const KT=$('kidt').textContent;$('kidb').onclick=async()=>{
+  if(!window.KidsMode)try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='kids.js?2';s.onload=ok;s.onerror=no;document.head.append(s)})}catch{$('kidt').textContent='تعذّر الفتح. تأكد من الإنترنت.';return}
   clearTimeout(dt);dn++;music(false);kidsOn=true;$('menu').hidden=true;
-  window.KidsMode({names:kids,store,calm,sfx,note:(f,at,t,v,type='triangle')=>{if(can())osc(f,f,at,t,v,type)},tune:()=>sound===2&&can()&&!document.hidden,loud:()=>sound>0,voice:()=>api('voice'),
+  const back=()=>{kidsOn=false;$('menu').hidden=false;menu();demoGo();music('menu')};
+  try{window.KidsMode({names:kids,store,calm,sfx,note:(f,at,t,v,type='triangle')=>{if(can())osc(f,f,at,t,v,type)},tune:()=>sound===2&&can()&&!document.hidden,loud:()=>sound>0,voice:()=>api('voice'),
     async clip(b64){if(!can())return null;const b=await ac.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer);return b},
     say(b,end){const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.5;s.buffer=b;s.connect(g).connect(out);s.onended=end;s.start();return s},
-    close(){kidsOn=false;$('menu').hidden=false;menu();demoGo();music('menu')}})};
+    close:back});$('kidt').textContent=KT}
+  catch(e){console.error(e);document.getElementById('kids')?.remove();back();$('kidt').textContent='تعذّر الفتح. حدّث الصفحة وحاول مرة أخرى.'}};
 function acct(){$('who').textContent=me?me.name:'تسجيل الدخول';$('in').hidden=!!me;$('my').hidden=!me;menu();dayLoad();prizes()}
 const MODE={local:'على جهاز واحد',net:'عن بُعد',team:'فرق',cup:'بطولة',bot:'تدريب'};
 async function stats(){

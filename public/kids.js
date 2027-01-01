@@ -164,6 +164,9 @@ const ICO={home:SV('<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>'),back:SV('<path
 const TW='CCGGAAG-FFEEDDC-GGFFEED-GGFFEED-CCGGAAG-FFEEDDC-',HZ={C:523.25,D:587.33,E:659.26,F:698.46,G:783.99,A:880};
 
 return function(h){
+  /* a page left open since before an update: load the current one, once */
+  if(!h.voice){let again=false;try{again=sessionStorage.getItem('rings.fresh')==='1';sessionStorage.setItem('rings.fresh','1')}catch{again=true}if(!again){location.reload();return}h={...h,voice:async()=>({}),clip:async()=>null,say(){}}}
+  try{sessionStorage.removeItem('rings.fresh')}catch{}
   const $=(q,r=root)=>r.querySelector(q),root=document.createElement('section');root.id='kids';root.setAttribute('aria-label','طور الأطفال');
   if(!document.getElementById('kcss')){const s=document.createElement('style');s.id='kcss';s.textContent=CSS;document.head.append(s)}document.body.append(root);
   let sv;try{sv=JSON.parse(h.store.get('kidsave','{}'))}catch{sv={}}for(const w of ['girl','boy']){sv[w]={o:+sv[w]?.o||0,s:Array.isArray(sv[w]?.s)?sv[w].s.slice(0,12):[]};if(!OUTFITS[w][sv[w].o])sv[w].o=0}
