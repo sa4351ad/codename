@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { MAX_SIZE, MIN_SIZE, TEAMS } from '../core/board';
-import { PRESETS, type Settings } from '../core/game';
-import { defaultStyle, recolor, type Style } from '../core/colors';
-import { call, paint, store } from './net';
+import { useEffect, useRef, useState } from 'react';
+import { MAX_SIZE, MIN_SIZE, TEAMS, type Team } from '../core/board';
+import { PRESETS, type Mode, type Settings } from '../core/game';
+import { COLORS, defaultStyle, recolor, type Style } from '../core/colors';
+import { callAwake, paint, store } from './net';
 import { Swatches } from './ui';
 import { go } from './main';
 import { link } from './paths';
-import { Landing, MODES } from './Landing';
+import { Landing, MODES, WAKING } from './Landing';
 
 type Opt = [string | number | boolean, string];
 const BOARDS: Record<number, { label: string; opts: Opt[] }> = {
@@ -28,27 +28,56 @@ const FIELDS: { k: keyof Settings; label: string; opts: Opt[] }[] = [
   { k: 'showQuestion', label: 'نص السؤال على شاشة العرض', opts: [[true, 'يظهر'], [false, 'لا يظهر']] },
 ];
 
+const WINS: Record<number, string> = { 1: 'جولة واحدة', 3: 'جولتين', 5: '3 جولات', 7: '4 جولات' };
+const AUD = { kids: 'للصغار', adults: 'للكبار', mixed: 'للصغار والكبار' };
+type Draft = { s: Settings; look: Style };
+/** ما اختاره المقدم يبقى إن رجع إلى الصفحة الرئيسية ثم عاد */
+let draft: Draft | null = null;
+const opened = () => (history.state as { setup?: Mode } | null)?.setup ?? null;
+const draftFor = (m: Mode) => (draft?.s.mode === m ? draft : { s: { ...PRESETS[m] }, look: draft?.look ?? defaultStyle() });
+
 export function Home() {
-  const [s, setS] = useState<Settings | null>(null);
-  const [look, setLook] = useState<Style>(defaultStyle); useEffect(() => paint(look.colors), [look.colors]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState(opened), last = useRef(mode);
+  useEffect(() => { const f = () => setMode(opened()); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
+  useEffect(() => {
+    if (mode) scrollTo(0, 0);
+    else if (last.current) document.querySelector<HTMLElement>(`#start [data-mode=${last.current}]`)?.focus();
+    last.current = mode;
+  }, [mode]);
+  // الإعداد خطوة في سجل المتصفح، فزر الرجوع يعيد إلى الصفحة الرئيسية ولا يُخرج من الموقع
+  if (!mode) return <Landing onMode={(m) => { history.pushState({ setup: m }, '', location.pathname); setMode(m); }} />;
+  return <Setup key={mode} mode={mode} />;
+}
+
+function Setup({ mode }: { mode: Mode }) {
+  const [{ s, look }, set] = useState<Draft>(() => draftFor(mode)), [err, setErr] = useState(''), [wait, setWait] = useState(''), [bad, setBad] = useState<Partial<Record<Team, string>>>({}), head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { draft = { s, look }; paint(look.colors); }, [s, look]);
+  useEffect(() => head.current?.focus({ preventScroll: true }), []);
+  const setS = (x: Settings) => set({ s: x, look }), setLook = (x: Style) => { setBad({}); set({ s, look: x }); }, active = TEAMS.slice(0, s.teams);
   const create = async () => {
-    setBusy(true); const r = await call('create', { settings: s, teamNames: look.names, teamColors: look.colors }); setBusy(false);
+    if (wait) return;
+    const wrong: Partial<Record<Team, string>> = {};
+    active.forEach((t, i) => { const n = look.names[t].trim(); if (!n) wrong[t] = `اكتب اسم الفريق ${ORD[t]}`; else if (active.slice(0, i).some((x) => look.names[x].trim() === n)) wrong[t] = 'هذا اسم فريق آخر، اختر غيره'; });
+    setBad(wrong); setErr(''); const first = active.find((t) => wrong[t]); if (first) return document.getElementById(`n${first}`)?.focus();
+    setWait('ننشئ الغرفة…');
+    const names = Object.fromEntries(TEAMS.map((t) => [t, look.names[t].trim() || COLORS[look.colors[t]].name]));
+    const r = await callAwake('create', { settings: s, teamNames: names, teamColors: look.colors }, () => setWait(WAKING)); setWait('');
     if (!r.ok) return setErr(r.error ?? '');
-    store.set(`host:${r.code}`, String(r.hostToken)); go(link('host', String(r.code)));
+    store.set(`host:${r.code}`, String(r.hostToken)); history.replaceState(null, ''); go(link('host', String(r.code)));
   };
-  if (s) return (
-    <main className="page narrow">
-      <button className="link" onClick={() => setS(null)}>رجوع</button>
-      <h1>إعداد {MODES.find((m) => m.id === s.mode)!.name}</h1>
-      <fieldset><legend>عدد الفرق</legend><div className="seg">{([2, 3, 4] as const).map((n) => <button key={n} type="button" aria-pressed={s.teams === n} onClick={() => setS({ ...s, teams: n, size: n === 2 ? (s.teams === 2 ? s.size : 5) : s.teams === 2 ? 1 : s.size })}>{n === 2 ? 'فريقان' : `${n} فرق`}</button>)}</div>
+  const size = s.teams === 2 ? `لوحة ${s.size}×${s.size}` : `لوحة ${BOARDS[s.teams]!.opts.find(([x]) => x === s.size)?.[1]}`;
+  return (
+    <main className="page narrow setup">
+      <button className="link" onClick={() => history.back()}>رجوع</button>
+      <h1 ref={head} tabIndex={-1}>إعداد {MODES.find((m) => m.id === mode)!.name}</h1>
+      <fieldset><legend>عدد الفرق</legend><div className="seg">{([2, 3, 4] as const).map((n) => <button key={n} type="button" aria-pressed={s.teams === n} onClick={() => { setBad({}); setS({ ...s, teams: n, size: n === 2 ? (s.teams === 2 ? s.size : 5) : s.teams === 2 ? 1 : s.size }); }}>{n === 2 ? 'فريقان' : `${n} فرق`}</button>)}</div>
         <p className="rule">{s.teams === 2 ? 'كل فريق يصل ضلعين متقابلين من اللوحة.' : `سباق التاج على لوحة ${s.teams === 3 ? 'سداسية' : 'مثمّنة'}: لكل فريق ضلعان متقابلان، بعدد خلايا متساوٍ لكل الفرق، ويفوز من يصل من أحدهما إلى التاج في الوسط.`}</p></fieldset>
-      <div className="names">{TEAMS.slice(0, s.teams).map((t) => <div key={t} className={`t${t}`}><label htmlFor={`n${t}`}>اسم الفريق {ORD[t]}</label><input id={`n${t}`} maxLength={20} value={look.names[t]} onChange={(e) => setLook({ ...look, names: { ...look.names, [t]: e.target.value } })} />
-        <Swatches t={t} colors={look.colors} teams={TEAMS.slice(0, s.teams)} onPick={(c) => setLook(recolor(look, t, c))} /></div>)}</div>
-      {FIELDS.map((f) => (f.k === 'size' && BOARDS[s.teams] ? { ...f, ...BOARDS[s.teams]! } : f)).map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
-        <button key={l} type="button" aria-pressed={s[f.k] === val} onClick={() => setS({ ...s, [f.k]: val })}>{l}</button>)}</div></fieldset>)}
-      {err && <p className="err" role="alert">{err}</p>}
-      <button className="big" disabled={busy} onClick={create}>أنشئ الغرفة</button>
+      <div className="names">{active.map((t) => <div key={t} className={`t${t}`}><label htmlFor={`n${t}`}>اسم الفريق {ORD[t]}</label><input id={`n${t}`} maxLength={20} aria-invalid={!!bad[t]} aria-describedby={bad[t] && `e${t}`} value={look.names[t]} onChange={(e) => setLook({ ...look, names: { ...look.names, [t]: e.target.value } })} />
+        {bad[t] && <p id={`e${t}`} className="err" role="alert">{bad[t]}</p>}<Swatches t={t} colors={look.colors} teams={active} onPick={(c) => setLook(recolor(look, t, c))} /></div>)}</div>
+      <details className="more"><summary>تغيير بقية الإعدادات<small>{size}، والفوز لمن يكسب {WINS[s.bestOf]}، و{s.firstSec} {s.firstSec > 10 ? 'ثانية' : 'ثوانٍ'} للإجابة، وأسئلة {AUD[s.audience]}</small></summary>
+        {FIELDS.map((f) => (f.k === 'size' && BOARDS[s.teams] ? { ...f, ...BOARDS[s.teams]! } : f)).map((f) => <fieldset key={f.k}><legend>{f.label}</legend><div className="seg">{f.opts.map(([val, l]) =>
+          <button key={l} type="button" aria-pressed={s[f.k] === val} onClick={() => setS({ ...s, [f.k]: val })}>{l}</button>)}</div></fieldset>)}</details>
+      <div className="go"><button className="big" aria-disabled={!!wait} onClick={create}>أنشئ الغرفة</button><p className={err ? 'err' : ''} role="status">{err || wait}</p></div>
     </main>
   );
-  return <Landing onMode={(m) => { setS({ ...PRESETS[m] }); scrollTo(0, 0); }} />;
 }

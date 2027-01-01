@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { TEAMS, axesOf, makeBoard, winningPath, type Owner, type Team } from '../core/board';
 import type { Mode } from '../core/game';
 import { Board } from './Board';
-import type { View } from './net';
-import { link } from './paths';
+import { call, callAwake, store, type View } from './net';
+import { cleanCode, link } from './paths';
 import { go } from './main';
 import './landing.css';
 
@@ -43,14 +43,16 @@ function Demo() {
   );
 }
 
+export const WAKING = 'الخادم يستيقظ من خموله، وقد يأخذ دقيقة. ابقَ في الصفحة…';
+const NO_ROOM = 'لا توجد غرفة بهذا الكود';
 const ABC = [...'أبتثجحخدذرزسشصضطظعغفقكلمنهوي'];
 const SHAPES = {
   2: { size: 5, title: 'فريقان', text: 'كل فريق يصل ضلعين متقابلين من اللوحة. ثمانية أحجام، من 3×3 لجولة خاطفة إلى 10×10 لسهرة كاملة.' },
   3: { size: 2, title: '3 فرق', text: 'سباق التاج على لوحة سداسية: لكل فريق ضلعان بلونه، ويفوز من يصل من أحدهما إلى الوسط أولًا.' },
-  4: { size: 2, title: '4 فرق', text: 'سباق التاج على لوحة مثمّنة، بعدد خلايا متساوٍ لكل فريق. ومن انسدّ طريقه يخطف خلية من خصمه.' },
+  4: { size: 2, title: '4 فرق', text: 'سباق التاج على لوحة مثمّنة: يفوز من يصل من أحد ضلعيه إلى الوسط أولًا. ومن انسدّ طريقه يخطف خلية من خصمه.' },
 } as const;
 function Shapes() {
-  const [n, set] = useState<2 | 3 | 4>(4), s = SHAPES[n], def = makeBoard(n, s.size), dirs = axesOf(n), teams = TEAMS.slice(0, n);
+  const [n, set] = useState<2 | 3 | 4>(2), s = SHAPES[n], def = makeBoard(n, s.size), dirs = axesOf(n), teams = TEAMS.slice(0, n);
   const path = winningPath(def, def.cells.map(() => 'A' as Owner), 'A', dirs[0]!) ?? [], owners: Owner[] = def.cells.map((_, i) => (path.includes(i) ? 'A' : null));
   teams.slice(1).forEach((t, k) => { for (const i of def.zones[dirs[k + 1]!]!.flatMap((z) => z.slice(0, 1).flatMap((c) => [c, ...def.nb[c]!.slice(0, 1)]))) if (i !== def.crown && !owners[i]) owners[i] = t; });
   return (
@@ -64,23 +66,47 @@ function Shapes() {
 function Part({ ch, title, id, children }: { ch: string; title: string; id?: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null), [got, set] = useState(false);
   useEffect(() => { const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { set(true); o.disconnect(); } }, { rootMargin: '0px 0px -35% 0px' }); o.observe(ref.current!); return () => o.disconnect(); }, []);
-  return <section ref={ref} id={id} className={`lp-part${got ? ' got' : ''}`}><i className="lp-cell" aria-hidden>{ch}</i><div className="lp-body"><h2>{title}</h2>{children}</div></section>;
+  return <section ref={ref} id={id} className={`lp-part${got ? ' got' : ''}`}><i className="lp-cell" aria-hidden>{ch}</i><div className="lp-body"><h2 tabIndex={-1}>{title}</h2>{children}</div></section>;
 }
 function Join({ id }: { id: string }) {
-  const [code, setCode] = useState(''), [err, setErr] = useState('');
-  const submit = (e: FormEvent) => { e.preventDefault(); const c = code.trim().toUpperCase(); if (c.length === 5) go(link('play', c)); else setErr('الكود من 5 خانات، ويظهر على شاشة المقدم'); };
-  return <form className="lp-join" onSubmit={submit}><label htmlFor={id}>عندك كود غرفة؟</label><div><input id={id} dir="ltr" maxLength={5} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /><button>ادخل</button></div>{err && <p className="err" role="alert">{err}</p>}</form>;
+  const [code, setCode] = useState(''), [err, setErr] = useState(''), [wait, setWait] = useState('');
+  const type = (raw: string) => { const c = cleanCode(raw); setCode(c); setErr(/[\u0621-\u064a]/.test(raw) ? 'الكود حروف إنجليزية وأرقام. بدّل لغة لوحة المفاتيح' : ''); };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (wait) return;
+    if (code.length < 5) return setErr('الكود من 5 خانات، ويظهر على شاشة المقدم');
+    setErr(''); setWait('نبحث عن الغرفة…'); const r = await callAwake('check', { code }, () => setWait(WAKING)); setWait('');
+    if (r.ok) go(link('play', code)); else { setErr(r.error === NO_ROOM ? `${NO_ROOM}. راجعه مع المقدم` : r.error ?? ''); document.getElementById(id)?.focus(); }
+  };
+  return <form className="lp-join" onSubmit={submit}><label htmlFor={id}>عندك كود غرفة؟</label><div><input id={id} dir="ltr" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!err} aria-describedby={`${id}-m`} value={code} onChange={(e) => type(e.target.value)} /><button aria-disabled={!!wait}>ادخل</button></div><p id={`${id}-m`} className={err ? 'err' : ''} role="status">{err || wait}</p></form>;
+}
+const Modes = ({ onMode }: { onMode: (m: Mode) => void }) => <div className="lp-modes">{MODES.map((m) => <button key={m.id} type="button" data-mode={m.id} onClick={() => onMode(m.id)}><b>{m.name}</b><span>{m.line}</span></button>)}</div>;
+
+/** من خرج من غرفته بزر الرجوع أو أغلق الصفحة يجد طريقه إليها */
+function Resume() {
+  const [room, setRoom] = useState<['host' | 'play', string] | null>(null);
+  useEffect(() => {
+    let on = true; const [role, code] = (store.get('room') ?? '').split(':');
+    if ((role !== 'host' && role !== 'play') || !code || !store.get(`${role}:${code}`)) return;
+    void call('check', { code }).then((r) => { if (r.ok) { if (on) setRoom([role, code]); } else if (r.error === NO_ROOM) store.del('room'); });
+    return () => { on = false; };
+  }, []);
+  if (!room) return null;
+  return <div className="lp-resume" role="status"><p>غرفتك <b dir="ltr">{room[1]}</b> ما زالت مفتوحة</p><button type="button" onClick={() => go(link(room[0], room[1]))}>{room[0] === 'host' ? 'عُد إلى إدارتها' : 'عُد إلى اللعب'}</button></div>;
 }
 
 export function Landing({ onMode }: { onMode: (m: Mode) => void }) {
-  const start = () => document.getElementById('start')!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const start = () => {
+    const el = document.getElementById('start')!; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.querySelector('h2')!.focus({ preventScroll: true });
+  };
   return (
     <main className="lp">
+      <Resume />
       <header className="lp-hero">
         <div className="lp-intro"><h1>حروف<br />كلاسيكية</h1>
           <p>مسابقة الحروف التي جمعتنا حول التلفاز، تلعبونها الآن في بيتكم أو فصلكم: اللوحة على الشاشة، والجرس في يد كل لاعب.</p>
           <button type="button" className="lp-go" onClick={start}>ابدأ مسابقة</button>
-          <Join id="code" /><p className="lp-note">تعمل من المتصفح، بلا تنزيل ولا تسجيل.</p></div>
+          <Join id="code" /><p className="lp-note">مجانية، وتعمل من المتصفح بلا تنزيل ولا تسجيل.</p></div>
         <Demo />
       </header>
 
@@ -92,13 +118,16 @@ export function Landing({ onMode }: { onMode: (m: Mode) => void }) {
 
       <div className="lp-word">
         <Part ch="ح" title="حوّلوا التلفاز إلى مسرح المسابقة">
-          <div className="lp-shots"><img className="wide" src="/shots/tv.webp" width="1280" height="720" loading="lazy" alt="شاشة التلفاز: اللوحة والسؤال ونتيجة الفريقين" /><img src="/shots/player.webp" width="390" height="780" loading="lazy" alt="جوال اللاعب: زر جرس كبير بلون فريقه" /><img src="/shots/host.webp" width="390" height="780" loading="lazy" alt="جوال المقدم: السؤال وإجابته وأزرار التحكيم" /></div>
-          <dl className="lp-roles"><div><dt>التلفاز</dt><dd>اللوحة والسؤال والمؤقت مع موسيقى ومؤثرات. وعندك شاشتان؟ اجعل واحدة للوحة وأخرى للأسئلة.</dd></div><div><dt>اللاعب</dt><dd>يمسح الرمز، ويكتب اسمه، فيصير جواله جرسًا. ومن أجاب يختار الحرف التالي.</dd></div><div><dt>المقدم</dt><dd>يدير كل شيء من جواله: يرى الإجابة، ويحكم، ويتراجع عن الخطأ، ويوقف اللعب متى شاء.</dd></div></dl>
+          <ul className="lp-roles">
+            <li><img src="/shots/tv.webp" width="900" height="506" loading="lazy" alt="شاشة التلفاز: اللوحة والسؤال ونتيجة الفريقين" /><h3>التلفاز</h3><p>اللوحة والسؤال والمؤقت مع موسيقى ومؤثرات. وعندكم شاشتان؟ اجعلوا واحدة للوحة وأخرى للأسئلة.</p></li>
+            <li><img src="/shots/player.webp" width="390" height="440" loading="lazy" alt="جوال اللاعب: زر جرس كبير بلون فريقه" /><h3>اللاعب</h3><p>يمسح الرمز، ويكتب اسمه، فيصير جواله جرسًا. ومن أجاب يختار الحرف التالي.</p></li>
+            <li><img src="/shots/host.webp" width="390" height="440" loading="lazy" alt="جوال المقدم: السؤال وإجابته وأزرار التحكيم" /><h3>المقدم</h3><p>يدير كل شيء من جواله: يرى الإجابة، ويحكم، ويتراجع عن الخطأ، ويوقف اللعب متى شاء.</p></li>
+          </ul>
         </Part>
         <Part ch="ر" title="رتّبوا الفرق واللوحة كما تحبون"><Shapes /></Part>
         <Part ch="و" title="وقت العائلة والأصحاب والفصل" id="start">
-          <p>اختر من ستلعب معهم، وتأتي الإعدادات جاهزة. وتستطيع تغيير أي شيء قبل البداية.</p>
-          <div className="lp-modes">{MODES.map((m) => <button key={m.id} type="button" onClick={() => onMode(m.id)}><b>{m.name}</b><span>{m.line}</span></button>)}</div>
+          <p>اختاروا وضعكم، وتأتي الإعدادات جاهزة. وتستطيعون تغيير أي شيء قبل البداية.</p>
+          <Modes onMode={onMode} />
         </Part>
         <Part ch="ف" title="فاجئوا الجميع في كل جولة">
           <ul className="lp-twists">
@@ -115,7 +144,7 @@ export function Landing({ onMode }: { onMode: (m: Mode) => void }) {
         <details><summary>هل تناسب الأسئلة الأطفال؟</summary><p>يختار المقدم أسئلة للصغار أو للكبار أو مختلطة، وبثلاث درجات من الصعوبة.</p></details>
         <details><summary>ماذا لو انقطع اتصال لاعب؟</summary><p>يعود إلى فريقه ونقاطه وحده عند رجوع الاتصال، وتستمر المباراة.</p></details></section>
 
-      <footer className="lp-end"><h2>اجمعوا الفريقين، والجرس جاهز</h2><button type="button" className="lp-go" onClick={start}>ابدأ مسابقة</button><Join id="code2" />
+      <footer className="lp-end"><h2>اجمعوا الفريقين، والجرس جاهز</h2><Modes onMode={onMode} /><Join id="code2" />
         <nav aria-label="صفحات التلفاز"><span>على التلفاز افتح</span>{([['screen', 'الشاشة الكاملة'], ['board', 'اللوحة فقط'], ['questions', 'الأسئلة فقط']] as const).map(([p, n]) => <a key={p} href={link(p)} onClick={(e) => { e.preventDefault(); go(link(p)); }}>{n}</a>)}</nav></footer>
       <address className="lp-credit"><a href={`mailto:me@saadibrahim.sa?subject=${encodeURIComponent('بخصوص حروف كلاسيكية')}`} aria-label="من وحي سعد بن إبراهيم، راسله بالبريد me@saadibrahim.sa"><span>من وحي سعد بن إبراهيم</span><span dir="ltr" lang="en">inspired by Saad Ibrahim</span></a></address>
     </main>

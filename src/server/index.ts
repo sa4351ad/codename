@@ -60,6 +60,7 @@ function broadcast(room: Room) {
 // ---------- المخططات ----------
 const team = z.enum(['A', 'B', 'C', 'D']);
 const name = z.string().trim().min(1, 'اكتب اسمك').max(20, 'الاسم طويل');
+const teamName = z.string().trim().min(1, 'اكتب اسم الفريق').max(20, 'الاسم طويل');
 const code = z.string().trim().toUpperCase().length(5, 'الكود من 5 خانات');
 const sec = z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)]);
 const settings = z.object({
@@ -68,7 +69,7 @@ const settings = z.object({
   teams: z.union([z.literal(2), z.literal(3), z.literal(4)]), size: z.number().int().min(1).max(MAX_SIZE), numbered: z.number().int().min(0).max(9), golden: z.number().int().min(0).max(3), interrupt: z.boolean(), showQuestion: z.boolean(), picker: z.enum(['answerer', 'team', 'host']),
 }).refine((s) => (s.teams === 2 ? s.size >= MIN_SIZE : s.size <= 3), 'حجم اللوحة غير صحيح');
 const color = z.enum(COLOR_IDS);
-const createSchema = z.object({ settings, teamNames: z.object({ A: name, B: name, C: name, D: name }).optional(),
+const createSchema = z.object({ settings, teamNames: z.object({ A: teamName, B: teamName, C: teamName, D: teamName }).optional(),
   teamColors: z.object({ A: color, B: color, C: color, D: color }).refine((c) => new Set(Object.values(c)).size === 4, 'لكل فريق لون مختلف').optional() });
 const joinSchema = z.object({ code, name: name.optional(), team: team.optional(), token: z.string().max(64).optional() });
 const action = z.discriminatedUnion('type', [
@@ -188,6 +189,8 @@ io.on('connection', (socket) => {
     if (room.autoPaused) { room.autoPaused = false; room.game.resume(Date.now()); }
     broadcast(room);
   });
+  /* هل الغرفة موجودة؟ بلا جلوس فيها */
+  on('check', (d) => { findRoom(z.object({ code }).parse(d).code); });
   on('watch', (d) => { const v = z.object({ code, questions: z.boolean().optional() }).parse(d), room = findRoom(v.code); sit({ room, role: 'screen', playerId: null, questions: v.questions }); broadcast(room); });
   on('join', (d) => {
     const v = joinSchema.parse(d), room = findRoom(v.code), g = room.game;

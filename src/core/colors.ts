@@ -2,7 +2,7 @@ import { TEAMS, type Team } from './board';
 
 /** ألوان الفرق: نص أبيض مقروء فوقها، وبعيدة عن الذهبي (الجوائز) والأزرق (الخلايا المرقمة) */
 export const COLORS = {
-  green: { name: 'الأخضر', hex: '#128a55' }, red: { name: 'الأحمر', hex: '#d23b3b' }, purple: { name: 'البنفسجي', hex: '#7d3fc4' }, orange: { name: 'البرتقالي', hex: '#c95f08' },
+  green: { name: 'الأخضر', hex: '#0f8150' }, red: { name: 'الأحمر', hex: '#d23b3b' }, purple: { name: 'البنفسجي', hex: '#7d3fc4' }, orange: { name: 'البرتقالي', hex: '#c95f08' },
   pink: { name: 'الوردي', hex: '#d63384' }, teal: { name: 'الفيروزي', hex: '#0a8291' }, brown: { name: 'البني', hex: '#865329' }, black: { name: 'الأسود', hex: '#23262f' },
 } as const;
 export type Color = keyof typeof COLORS;

@@ -20,6 +20,7 @@ export function Host({ code }: { code: string }) {
   const [peek, setPeek] = useState(false); const [copied, setCopied] = useState('');
   const join = location.origin + link('play', code), qr = useQr(join);
   useWakeLock();
+  const inside = !!v; useEffect(() => { if (inside) store.set('room', `host:${code}`); }, [inside, code]);
   const qText = v?.question?.text;
   useEffect(() => setPeek(false), [qText]);
   if (error) return <main className="page narrow"><h1>تعذر فتح الغرفة</h1><p>{error}</p><a className="big" href="/">الصفحة الرئيسية</a></main>;
@@ -30,7 +31,7 @@ export function Host({ code }: { code: string }) {
   const screens = <><p className="rule">على التلفاز: افتح عنوان الشاشة التي تريدها، واكتب الكود مرة واحدة.</p><div className="screens">{(['screen', 'board', 'questions'] as const).map((p) => [p, SCREENS[p].title] as const).map(([p, n]) => <div key={p}><a href={link(p, code)} target="_blank" rel="noreferrer"><b>{n}</b><span dir="ltr">{location.host}{link(p)}</span></a>
     <button onClick={() => copy(p, location.origin + link(p, code))} aria-label={`نسخ رابط ${n}`}>{copied === p ? 'نُسخ' : 'نسخ'}</button></div>)}</div></>;
 
-  const leave = async () => { if (await act('close')) { store.del(`host:${code}`); go('/'); } };
+  const leave = async () => { if (await act('close')) { store.del(`host:${code}`); store.del('room'); go('/'); } };
   const askClose = () => setAsk({ title: 'إغلاق الغرفة والخروج؟', body: 'يخرج جميع اللاعبين ولا يعود الكود صالحًا.', yes: 'أغلق الغرفة', run: () => void leave() });
   const dialog = <Confirm ask={ask} onClose={() => setAsk(null)} />;
 

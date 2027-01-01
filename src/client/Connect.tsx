@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { go } from './main';
 import { call } from './net';
-import { link } from './paths';
+import { cleanCode, link } from './paths';
 import type { Kind } from './Screen';
 
 export const SCREENS: Record<Kind, { title: string; line: string }> = {
@@ -15,7 +15,7 @@ const KEYS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export function Connect({ kind }: { kind: Kind }) {
   const [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), sent = useRef('');
   const enter = async (raw: string) => {
-    const c = raw.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 5); setCode(c); setErr('');
+    const c = cleanCode(raw); setCode(c); setErr('');
     if (c.length < 5) { sent.current = ''; return; }
     if (sent.current === c) return; sent.current = c;
     setBusy(true); const r = await call('watch', { code: c, questions: kind === 'questions' }); setBusy(false);

@@ -14,6 +14,7 @@ export function Play({ code }: { code: string }) {
   const [ask, setAsk] = useState<Ask | null>(null);
   useWakeLock();
   const me = v?.players.find((p) => p.id === v.you.id);
+  const inside = !!me; useEffect(() => { if (inside) store.set('room', `play:${code}`); }, [inside, code]);
   const mine = v?.phase === 'first' && !!me && v.buzzedBy === me.id;
   const was = useRef(false);
   useEffect(() => { if (mine && !was.current) navigator.vibrate?.(120); was.current = mine; }, [mine]);
@@ -36,7 +37,7 @@ export function Play({ code }: { code: string }) {
       <div className="pair teamset">{v.teams.map((t) => <button key={t} className={`teambtn t${t}`} onClick={() => join(t)}>{v.teamNames[t]}<small>عدد اللاعبين: {v.players.filter((p) => p.team === t).length}</small></button>)}</div>
     </main>
   );
-  const quit = async () => { if (await act('leave')) { store.del(`play:${code}`); go('/'); } };
+  const quit = async () => { if (await act('leave')) { store.del(`play:${code}`); store.del('room'); go('/'); } };
   const allowed = v.phase === 'spot' ? v.cur === null : v.phase === 'picking' && v.settings.picker !== 'host' && (!v.picker || v.picker === me.id);
   const myPick = allowed && v.turn === me.team && !v.paused;
   let state = 'closed', label = 'انتظر', sub = status(v);

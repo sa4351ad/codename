@@ -13,8 +13,21 @@ export const store = {
 };
 let socket: Socket | null = null;
 export const sock = () => (socket ??= io());
+const OFFLINE = 'تعذر الاتصال. تأكدوا من الإنترنت ثم حاولوا مرة أخرى';
 export function call(event: string, data: unknown): Promise<{ ok: boolean; error?: string; [k: string]: unknown }> {
-  return new Promise((res) => sock().timeout(6000).emit(event, data, (err: unknown, r: never) => res(err ? { ok: false, error: 'لا يوجد اتصال بالخادم' } : r)));
+  return new Promise((res) => sock().timeout(6000).emit(event, data, (err: unknown, r: never) => res(err ? { ok: false, error: OFFLINE } : r)));
+}
+
+/** الخادم ينام بعد خمول ويحتاج نحو دقيقة ليعود. ننتظر الاتصال أولًا، وننبّه المستخدم إن طال */
+export async function callAwake(event: string, data: unknown, onSlow: () => void) {
+  const s = sock(); let slow: ReturnType<typeof setTimeout> | undefined;
+  if (!s.connected) {
+    if (!s.active) s.connect();
+    slow = setTimeout(onSlow, 3000);
+    const up = await new Promise<boolean>((res) => { const ok = () => { clearTimeout(t); res(true); }, t = setTimeout(() => { s.off('connect', ok); res(false); }, 75_000); s.once('connect', ok); });
+    clearTimeout(slow); if (!up) return { ok: false, error: OFFLINE } as Awaited<ReturnType<typeof call>>;
+  }
+  return call(event, data);
 }
 
 export type View = RoomView & { endsAt: number | null };
