@@ -2,6 +2,10 @@ const http=require('http'),crypto=require('crypto'),{WebSocketServer}=require('w
 const {deal,solved,legal,LEVELS,BOTS,TARGETS,MAXP,CUPMAX,CARDS,drawCard,progress}=require('../public/core.js');
 const PORT=process.env.PORT||8787,ORIGINS=(process.env.ORIGINS||'https://ring-challenge.onrender.com').split(',');
 const GOOGLE=process.env.GOOGLE_CLIENT_ID||'',OWNER=db.key(process.env.OWNER_NAME||''),isOwner=u=>!!OWNER&&!!u&&db.key(u.name)===OWNER,verify=require('./google');
+/* the private children's mode: who may open it and what the two children are called live in the KIDS setting, never in the code.
+   A session opened with Google keeps a fingerprint of the address only when that address is on the list. */
+let KIDS=null;try{KIDS=JSON.parse(process.env.KIDS||'null')}catch{console.error('KIDS is not valid JSON')}
+const KIDSET=new Set((KIDS?.emails||[]).map(e=>db.sha('kid:'+String(e).toLowerCase()))),kidOf=e=>{const h=e?db.sha('kid:'+e):'';return KIDSET.has(h)?h:null},kidsFor=u=>u?.kid&&KIDSET.has(u.kid)?{girl:KIDS.girl,boy:KIDS.boy}:null;
 const COUNT=2400,NEXT=+process.env.NEXT_MS||3400,GRACE=+process.env.GRACE_MS||120000;
 const clean=n=>typeof n==='string'?n.normalize('NFKC').replace(/[\p{C}<>]/gu,'').replace(/\s+/g,' ').trim().slice(0,14):'';
 const digits=s=>typeof s==='string'?s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)):'';
@@ -32,13 +36,13 @@ async function api(q,path,body){
   }
   if(path==='google'){ // sign in, or link Google to the account already signed in; only Google's opaque id is kept
     if(!GOOGLE)return[503,{e:'الدخول عبر Google غير مفعّل بعد.'}];if(over('gg'+ip,40,Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];
-    let sub;try{sub=await verify(body.credential,GOOGLE)}catch(e){console.error('google',e.message);return[401,{e:'لم نتمكن من التحقق من حساب Google. حاول مرة أخرى.'}]}
+    let sub,kid;try{const g=await verify(body.credential,GOOGLE);sub=g.sub;kid=kidOf(g.email)}catch(e){console.error('google',e.message);return[401,{e:'لم نتمكن من التحقق من حساب Google. حاول مرة أخرى.'}]}
     const old=await db.byGoogle(sub),u=await db.who(token);
-    if(u){if(old&&old.id!==u.id)return[409,{e:'حساب Google هذا مرتبط بلاعب آخر.'}];await db.link(u.id,sub);return[200,{name:u.name,token}]}
-    if(old)return[200,await db.enter(old)];
+    if(u){if(old&&old.id!==u.id)return[409,{e:'حساب Google هذا مرتبط بلاعب آخر.'}];await db.link(u.id,sub,token,kid);return[200,{name:u.name,token}]}
+    if(old)return[200,await db.enter(old,kid)];
     if(body.name===undefined)return[200,{fresh:true}];
     const name=clean(body.name);if(name.length<2)return[400,{e:'الاسم يحتاج حرفين على الأقل.'}];if(over('rg'+ip,12,4*Q))return[429,{e:'محاولات كثيرة. انتظر ربع ساعة.'}];
-    const r=await db.register(name,null,sub);return r?[200,r]:[409,{e:'الاسم محجوز. جرّب اسماً آخر.'}];
+    const r=await db.register(name,null,sub,kid);return r?[200,r]:[409,{e:'الاسم محجوز. جرّب اسماً آخر.'}];
   }
   if(path==='daily'){
     const day=today(),[p,b,u]=await Promise.all([db.day(day,()=>makeDay(day)),db.dayTop(day),db.who(token)]),m=u&&await db.dayMine(day,u.id);
@@ -49,7 +53,7 @@ async function api(q,path,body){
     await db.hit(today(),body.k,body.d===true,body.m===true);return[200,{}]}
   if(path==='top')return[200,{top:await db.top()}];
   const u=await db.who(token);if(!u)return[401,{e:'سجّل الدخول من جديد.'}];
-  if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,owner:isOwner(u),...await db.me(u.id)}];
+  if(path==='me')return[200,{name:u.name,pin:u.pin,google:u.google,owner:isOwner(u),kids:kidsFor(u),...await db.me(u.id)}];
   if(path==='prizes')return[200,await db.prizes(u.id)];
   if(path==='stats')return isOwner(u)?[200,await db.stats(today())]:[404,{e:'غير موجود'}];
   if(path==='logout'){await db.logout(token);return[200,{}]}

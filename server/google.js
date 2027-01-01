@@ -8,5 +8,5 @@ module.exports=async(t,aud)=>{
   if(Date.now()>till||(!keys.has(h.kid)&&Date.now()>till-3540e3))await load();const k=keys.get(h.kid);if(!k)throw Error('kid');
   if(!crypto.verify('RSA-SHA256',Buffer.from(p[0]+'.'+p[1]),crypto.createPublicKey({key:k,format:'jwk'}),Buffer.from(p[2],'base64url')))throw Error('signature');
   const n=Date.now()/1000;if(!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||c.aud!==aud||!(c.exp>n-30)||!(c.iat<n+300)||typeof c.sub!=='string'||!c.sub)throw Error('claims');
-  return c.sub;
+  return{sub:c.sub,email:c.email_verified===true&&typeof c.email==='string'?c.email.toLowerCase():''};
 };

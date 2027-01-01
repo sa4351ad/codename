@@ -30,7 +30,7 @@ function audio(ctx){ac=ctx;const c=ac.createDynamicsCompressor();c.threshold.val
   WAVE.piano=ac.createPeriodicWave(new Float32Array(11),new Float32Array([0,1,.52,.3,.2,.11,.09,.05,.035,.02,.012]));
   {const len=ac.sampleRate*1.9|0,ir=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3.2}hall=ac.createGain();const wet=ac.createGain(),v=ac.createConvolver();v.buffer=ir;wet.gain.value=.3;hall.connect(mus);hall.connect(v).connect(wet).connect(mus)}
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
-const unlock=()=>{try{if(!ac)audio(new (window.AudioContext||webkitAudioContext)());if(ac.state!=='running')ac.resume().catch(()=>{});if(!G&&!beat&&sound===2)music('menu')}catch{}};
+const unlock=()=>{try{if(!ac)audio(new (window.AudioContext||webkitAudioContext)());if(ac.state!=='running')ac.resume().catch(()=>{});if(!G&&!beat&&!kidsOn&&sound===2)music('menu')}catch{}};
 addEventListener('pointerdown',unlock,true);addEventListener('pointerup',unlock,true);addEventListener('keydown',unlock,true);
 const can=()=>sound>0&&ac&&ac.state!=='suspended';
 function env(at,t,v,a=.004,to=out,pan=0){const g=ac.createGain(),n=ac.currentTime+at;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+a);g.gain.exponentialRampToValueAtTime(.0001,n+a+t);if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p).connect(to)}else g.connect(to);return g}
@@ -412,16 +412,24 @@ async function visits(){
 }
 /* the free server sleeps when idle; say so instead of looking frozen */
 function slow(show){const t=setTimeout(()=>show('الخادم المجاني يستيقظ الآن، قد يستغرق ذلك دقيقة…'),3500);return()=>clearTimeout(t)}
-function signedOut(){tok='';me=null;store.set('tok','');acct()}
+function signedOut(){tok='';me=null;kidSet(null);store.set('tok','');acct()}
 function keep(){if(!me)return;const g=G;api('match',{mode:g.m,level:g.l,target:g.tg,wins:g.w,rounds:g.log,other:g.names[1],bot:g.bot}).then(()=>{g.saved='حُفظت النتيجة في سجلك.';prizes(true)}).catch(e=>g.saved='لم تُحفظ النتيجة: '+e.message).then(()=>{if(G===g&&!$('end').hidden)$('saved').textContent=g.saved})}
 
 /* account window */
+/* the private children's mode: the server says who may open it; its code loads only then */
+let kids=null,kidsOn=false;const kidSet=k=>{kids=k&&k.girl&&k.boy?k:null;store.set('kids',kids?JSON.stringify(kids):'');$('kidb').hidden=!kids},know=d=>{me={name:d.name};kidSet(d.kids)};
+if(tok)try{kidSet(JSON.parse(store.get('kids','')||'null'))}catch{}
+$('kidb').onclick=async()=>{
+  if(!window.KidsMode)try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='kids.js';s.onload=ok;s.onerror=no;document.head.append(s)})}catch{$('kidt').textContent='تعذّر الفتح. تأكد من الإنترنت.';return}
+  clearTimeout(dt);dn++;music(false);kidsOn=true;$('menu').hidden=true;
+  window.KidsMode({names:kids,store,calm,sfx,note:(f,at,t,v,type='triangle')=>{if(can())osc(f,f,at,t,v,type)},tune:()=>sound===2&&can()&&!document.hidden,loud:()=>sound>0,
+    close(){kidsOn=false;$('menu').hidden=false;menu();demoGo();music('menu')}})};
 function acct(){$('who').textContent=me?me.name:'تسجيل الدخول';$('in').hidden=!!me;$('my').hidden=!me;menu();dayLoad();prizes()}
 const MODE={local:'على جهاز واحد',net:'عن بُعد',team:'فرق',cup:'بطولة',bot:'تدريب'};
 async function stats(){
   const st=$('mst');st.textContent='جارٍ التحميل…';const ok=slow(t=>st.textContent=t);
   try{
-    const [d,t]=await Promise.all([api('me'),api('top')]);me={name:d.name};acct();st.textContent='';$('glink').hidden=d.google||!GID;$('gok').hidden=!d.google;$('delmsg').textContent='يُحذف حسابك وسجلك نهائياً. '+(d.pin?'اكتب رقمك السري للتأكيد.':'اكتب اسمك في اللعبة للتأكيد.');$('delpin').type=d.pin?'password':'text';$('delpin').inputMode=d.pin?'numeric':'text';$('delpin').maxLength=d.pin?8:14;$('mn').textContent=d.name;
+    const [d,t]=await Promise.all([api('me'),api('top')]);know(d);acct();st.textContent='';$('glink').hidden=d.google||!GID;$('gok').hidden=!d.google;$('delmsg').textContent='يُحذف حسابك وسجلك نهائياً. '+(d.pin?'اكتب رقمك السري للتأكيد.':'اكتب اسمك في اللعبة للتأكيد.');$('delpin').type=d.pin?'password':'text';$('delpin').inputMode=d.pin?'numeric':'text';$('delpin').maxLength=d.pin?8:14;$('mn').textContent=d.name;
     const n=d.modes.reduce((a,x)=>a+x.n,0),w=d.modes.reduce((a,x)=>a+x.w,0);
     $('vis').hidden=!d.owner;if(d.owner)visits();
     $('nums').replaceChildren(...[[n,'تحدٍّ'],[w,'فوز'],[n?Math.round(w/n*100)+'%':'0%','نسبة الفوز']].map(([a,b])=>{const e=el('div');e.append(el('b','',a),el('span','',b));return e}));
@@ -588,5 +596,5 @@ $('fun').onclick=()=>{mark();$('deco').showModal()};$('decox').onclick=()=>$('de
 let dt,dn=0;async function demoGo(){clearTimeout(dt);const id=++dn,[,c,k]=LEVELS[lv],p=deal(newSeed(),c,k);demo.load(p,k);if(calm)return;const m=await plan(p,k,30);let i=0;(function f(){if(G||id!==dn)return;dt=setTimeout(()=>{if(G||id!==dn)return;if(i<m.length){demo.move(...m[i++],1);f()}else dt=setTimeout(demoGo,2500)},i?650:900)})()}
 let sec=-1;function frame(now){(G?bd:[demo]).forEach(b=>{if(b.dirty)b.draw(now)});if(G?.run){const s=Math.floor(secs()/1000);if(s!==sec){sec=s;$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}}requestAnimationFrame(frame)}
 acct();hit('game');sndUi();demoGo();requestAnimationFrame(frame);document.fonts?.ready.then(()=>[...bd,demo].forEach(b=>b.dirty=true));
-if(tok)api('me').then(d=>{me={name:d.name};acct()}).catch(()=>{});
+if(tok)api('me').then(d=>{know(d);acct()}).catch(()=>{});
 })();

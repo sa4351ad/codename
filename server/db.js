@@ -17,6 +17,7 @@ async function init(){
     CREATE INDEX IF NOT EXISTS players_user ON rings.players(user_id,match_id DESC);
     ALTER TABLE rings.users ALTER COLUMN pin DROP NOT NULL;
     ALTER TABLE rings.users ADD COLUMN IF NOT EXISTS google text UNIQUE;
+    ALTER TABLE rings.sessions ADD COLUMN IF NOT EXISTS kid text;
     CREATE TABLE IF NOT EXISTS rings.days(day date PRIMARY KEY,level int NOT NULL,st text NOT NULL);
     CREATE TABLE IF NOT EXISTS rings.daily(day date NOT NULL REFERENCES rings.days,user_id bigint NOT NULL REFERENCES rings.users ON DELETE CASCADE,started_at timestamptz NOT NULL DEFAULT now(),ms int,moves int,PRIMARY KEY(day,user_id));
     CREATE TABLE IF NOT EXISTS rings.stats(day date NOT NULL,k text NOT NULL,n int NOT NULL DEFAULT 0,d int NOT NULL DEFAULT 0,m int NOT NULL DEFAULT 0,PRIMARY KEY(day,k));
@@ -26,15 +27,15 @@ async function init(){
 const key=n=>n.normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
 async function hash(pin){const s=crypto.randomBytes(16);return s.toString('hex')+':'+(await scrypt(pin,s,32)).toString('hex')}
 async function same(pin,h){const [s,k]=h.split(':');return crypto.timingSafeEqual(await scrypt(pin,Buffer.from(s,'hex'),32),Buffer.from(k,'hex'))}
-async function session(id){const t=crypto.randomBytes(32).toString('base64url');await pool.query('INSERT INTO rings.sessions(token,user_id) VALUES($1,$2)',[sha(t),id]);await pool.query('DELETE FROM rings.sessions WHERE user_id=$1 AND token NOT IN(SELECT token FROM rings.sessions WHERE user_id=$1 ORDER BY at DESC LIMIT 8)',[id]);return t}
+async function session(id,kid=null){const t=crypto.randomBytes(32).toString('base64url');await pool.query('INSERT INTO rings.sessions(token,user_id,kid) VALUES($1,$2,$3)',[sha(t),id,kid]);await pool.query('DELETE FROM rings.sessions WHERE user_id=$1 AND token NOT IN(SELECT token FROM rings.sessions WHERE user_id=$1 ORDER BY at DESC LIMIT 8)',[id]);return t}
 module.exports={
-  init,key,on:()=>!!pool,
-  async register(name,pin,google=null){const r=await pool.query('INSERT INTO rings.users(name,name_key,pin,google) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id,name',[name,key(name),pin===null?null:await hash(pin),google]);return r.rows[0]?this.enter(r.rows[0]):null},
-  async enter(u){return{name:u.name,token:await session(u.id)}},
+  init,key,sha,on:()=>!!pool,
+  async register(name,pin,google=null,kid=null){const r=await pool.query('INSERT INTO rings.users(name,name_key,pin,google) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id,name',[name,key(name),pin===null?null:await hash(pin),google]);return r.rows[0]?this.enter(r.rows[0],kid):null},
+  async enter(u,kid=null){return{name:u.name,token:await session(u.id,kid)}},
   async byGoogle(sub){return(await pool.query('SELECT id,name FROM rings.users WHERE google=$1',[sub])).rows[0]||null},
-  link:(id,sub)=>pool.query('UPDATE rings.users SET google=$2 WHERE id=$1',[id,sub]),
+  async link(id,sub,t,kid){await pool.query('UPDATE rings.users SET google=$2 WHERE id=$1',[id,sub]);await pool.query('UPDATE rings.sessions SET kid=$2 WHERE token=$1',[sha(t),kid])},
   async login(name,pin){const u=(await pool.query('SELECT id,name,pin FROM rings.users WHERE name_key=$1',[key(name)])).rows[0];const ok=await same(pin,u?.pin?u.pin:'00'.repeat(16)+':'+'00'.repeat(32));return u?.pin&&ok?{name:u.name,token:await session(u.id)}:null},
-  async who(t){if(!pool||typeof t!=='string'||t.length>80||!t)return null;return(await pool.query('SELECT u.id,u.name,u.pin IS NOT NULL pin,u.google IS NOT NULL google FROM rings.sessions s JOIN rings.users u ON u.id=s.user_id WHERE s.token=$1',[sha(t)])).rows[0]||null},
+  async who(t){if(!pool||typeof t!=='string'||t.length>80||!t)return null;return(await pool.query('SELECT u.id,u.name,s.kid,u.pin IS NOT NULL pin,u.google IS NOT NULL google FROM rings.sessions s JOIN rings.users u ON u.id=s.user_id WHERE s.token=$1',[sha(t)])).rows[0]||null},
   logout:t=>pool.query('DELETE FROM rings.sessions WHERE token=$1',[sha(t)]),
   async remove({id},pin,name){const u=(await pool.query('SELECT pin,name FROM rings.users WHERE id=$1',[id])).rows[0];if(!u||!(u.pin?await same(pin,u.pin):key(name)===key(u.name)))return false; // Google-only players confirm with their name
     
