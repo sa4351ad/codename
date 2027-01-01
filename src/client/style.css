@@ -115,3 +115,5 @@ h1:focus, h2:focus { outline: none; } [aria-disabled=true] { opacity: .6; cursor
 }
 @media (min-width: 640px) and (max-width: 899px) and (orientation: landscape) { .host { height: 100vh; height: 100dvh; grid-template: 'score score' auto 'console board' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.1fr); } .console { overflow: auto; padding: 4px; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+/* الأسئلة فقط على جوال عرضي: كل شيء يظهر ولو زاد سطر الخلية الذهبية */
+@media (orientation: landscape) and (max-height: 500px) { .onlyq section { justify-content: safe center; gap: 1.2vmin; padding-block: .5em; } .onlyq .tvq .qletter { width: 15vmin; height: 15vmin; } .onlyq .flag { padding-block: .1rem; font-size: 4vmin; } .onlyq .qtext { font-size: clamp(1.3rem, 8.5vmin, 3rem); line-height: 1.3; } .onlyq .answer { font-size: clamp(1.3rem, 8.5vmin, 3rem); line-height: 1.25; } }
